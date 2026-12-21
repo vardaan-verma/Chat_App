@@ -6,6 +6,7 @@ export interface AdminClientUser {
   userId: string;
   displayName: string | null;
   avatarId?: string | null;
+  avatarUrl?: string | null;
   role: "ADMIN" | "CLIENT";
   status: "ACTIVE" | "SUSPENDED";
   createdAt: string;

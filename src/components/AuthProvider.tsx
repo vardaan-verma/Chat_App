@@ -5,7 +5,7 @@ import { setAuth, clearAuth } from "@/lib/redux/slices/user-slice";
 import { TERMINATE_SOCKET } from "@/lib/redux/chatSocketActions";
 import { useAppDispatch } from "@/hooks";
 import { fetchCurrentUser } from "@/services/auth/auth-operations";
-import { avatarPathFromId } from "@/lib/avatars";
+import { resolveBackendAvatarUrl } from "@/lib/avatars";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const dispatch = useAppDispatch();
@@ -29,7 +29,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 name: user.displayName || user.userId,
                 email: "",
                 avatarId: user.avatarId || null,
-                avatarUrl: avatarPathFromId(user.avatarId),
+                avatarUrl: resolveBackendAvatarUrl(user.avatarUrl, user.avatarId),
                 status: user.status,
                 role: user.role,
               },

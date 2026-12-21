@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { resolveAvatarSrc } from "@/lib/avatars";
+import { avatarPathFromId, ADMIN_AVATAR_ID, resolveAvatarSrc } from "@/lib/avatars";
 
 export type UserAvatarSize =
   | "sm"
@@ -131,12 +131,23 @@ export function UserAvatar({
   group = false,
   className,
 }: UserAvatarProps) {
-  const resolvedSrc = resolveAvatarSrc({ avatarId, src, role });
+  const primarySrc = resolveAvatarSrc({ avatarId, src, role });
+  const illustratedFallback =
+    avatarPathFromId(avatarId) ||
+    (role === "ADMIN" ? `/avatars/${ADMIN_AVATAR_ID}.svg` : "");
+
+  const [useFallbackSvg, setUseFallbackSvg] = useState(false);
   const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
+    setUseFallbackSvg(false);
     setHasError(false);
-  }, [resolvedSrc]);
+  }, [primarySrc, illustratedFallback]);
+
+  const effectiveSrc =
+    useFallbackSvg && illustratedFallback && illustratedFallback !== primarySrc
+      ? illustratedFallback
+      : primarySrc;
 
   const altText = name?.trim() || (group ? "Group chat" : "User avatar");
 
@@ -148,14 +159,24 @@ export function UserAvatar({
         className,
       )}
     >
-      {resolvedSrc && !hasError ? (
+      {effectiveSrc && !hasError ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={resolvedSrc}
+          src={effectiveSrc}
           alt={altText}
           loading="eager"
           decoding="async"
-          onError={() => setHasError(true)}
+          onError={() => {
+            if (
+              !useFallbackSvg &&
+              illustratedFallback &&
+              illustratedFallback !== primarySrc
+            ) {
+              setUseFallbackSvg(true);
+            } else {
+              setHasError(true);
+            }
+          }}
           className="h-full w-full object-cover object-center"
         />
       ) : group ? (

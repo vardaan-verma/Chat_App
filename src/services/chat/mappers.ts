@@ -1,6 +1,6 @@
 import { ChatType, MessageType, StatusEnum } from "@/types";
 import { getChatApiUrl } from "@/config";
-import { avatarPathFromId } from "@/lib/avatars";
+import { resolveBackendAvatarUrl } from "@/lib/avatars";
 
 export interface BackendAttachment {
   id: string;
@@ -16,6 +16,7 @@ export interface BackendMember {
   userId: string;
   displayName: string | null;
   avatarId?: string | null;
+  avatarUrl?: string | null;
   userRole: "ADMIN" | "CLIENT";
   status: "ACTIVE" | "SUSPENDED";
   memberRole: "ADMIN" | "MEMBER";
@@ -37,6 +38,7 @@ export interface BackendMessage {
     userId: string;
     displayName: string;
     avatarId?: string | null;
+    avatarUrl?: string | null;
     role: "ADMIN" | "CLIENT";
   };
   readBy?: Array<{ userId: string; readAt: string }>;
@@ -80,7 +82,7 @@ export function mapMessage(m: BackendMessage): MessageType {
     sender: {
       userId: m.sender?.id || "deleted",
       name: m.sender?.displayName || m.sender?.userId || "User",
-      avatarUrl: avatarPathFromId(m.sender?.avatarId),
+      avatarUrl: resolveBackendAvatarUrl(m.sender?.avatarUrl, m.sender?.avatarId),
     },
     receivers: [],
     attachments: (m.attachments || []).map((att) => {
@@ -128,7 +130,9 @@ export function mapConversation(
       : otherMember?.displayName || otherMember?.userId || "Direct Chat";
 
   const directAvatarUrl =
-    c.type === "DIRECT" ? avatarPathFromId(otherMember?.avatarId) : "";
+    c.type === "DIRECT"
+      ? resolveBackendAvatarUrl(otherMember?.avatarUrl, otherMember?.avatarId)
+      : "";
 
   return {
     _id: c.id,
@@ -139,7 +143,7 @@ export function mapConversation(
     participants: c.members.map((m) => ({
       userId: m.id,
       name: m.displayName || m.userId,
-      avatarUrl: avatarPathFromId(m.avatarId),
+      avatarUrl: resolveBackendAvatarUrl(m.avatarUrl, m.avatarId),
       role: m.memberRole === "ADMIN" ? "admin" : "member",
       joinedAt: m.joinedAt as unknown as Date,
     })),

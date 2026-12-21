@@ -301,6 +301,7 @@ export function ChatSidebar() {
                     />
                     <UserAvatar
                       avatarId={client.avatarId}
+                      src={client.avatarUrl}
                       name={client.displayName || client.userId}
                       size="sm"
                     />

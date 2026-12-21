@@ -14,6 +14,8 @@ import { ChatEventEnum } from "@/lib/socket-event";
 import { InfiniteData } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/config";
 import { setCurrentChat } from "../slices/current-chat-slice";
+import { setUser } from "../slices/user-slice";
+import { resolveBackendAvatarUrl } from "@/lib/avatars";
 import { queryClient } from "@/lib/redux/middleware";
 import {
   BackendConversation,
@@ -562,6 +564,64 @@ export const messageEventsMiddleware: Middleware =
         socket.on(ChatEventEnum.PAYMENT_QR_UPDATED_EVENT, () => {
           queryClient?.invalidateQueries({ queryKey: queryKeys.payments.all });
         });
+
+        socket.on(
+          ChatEventEnum.USER_AVATAR_UPDATED_EVENT,
+          (payload: {
+            userId?: string;
+            avatarId?: string | null;
+            avatarUrl?: string | null;
+          }) => {
+            if (!payload?.userId) return;
+            const resolvedUrl = resolveBackendAvatarUrl(
+              payload.avatarUrl,
+              payload.avatarId,
+            );
+
+            const state = store.getState();
+            const currentUser = state.user.user;
+            if (currentUser && currentUser.id === payload.userId) {
+              store.dispatch(
+                setUser({
+                  ...currentUser,
+                  avatarId:
+                    payload.avatarId !== undefined
+                      ? payload.avatarId
+                      : currentUser.avatarId,
+                  avatarUrl: resolvedUrl,
+                }),
+              );
+            }
+
+            const activeChat = state.currentChat.currentChat;
+            if (
+              activeChat &&
+              activeChat.participants.some(
+                (p: { userId: string }) => p.userId === payload.userId,
+              )
+            ) {
+              const updatedParticipants = activeChat.participants.map(
+                (p: { userId: string; name?: string; avatarUrl?: string; role?: string; joinedAt?: Date }) =>
+                  p.userId === payload.userId
+                    ? { ...p, avatarUrl: resolvedUrl }
+                    : p,
+              );
+              const isDirectPeer =
+                activeChat.type === "direct" && payload.userId !== currentUser?.id;
+              store.dispatch(
+                setCurrentChat({
+                  ...activeChat,
+                  ...(isDirectPeer ? { avatarUrl: resolvedUrl } : {}),
+                  participants: updatedParticipants,
+                }),
+              );
+            }
+
+            queryClient?.invalidateQueries({ queryKey: queryKeys.chats.all });
+            queryClient?.invalidateQueries({ queryKey: ["messages"] });
+            queryClient?.invalidateQueries({ queryKey: ["admin"] });
+          },
+        );
       }
     }
     return next(action);

@@ -6,6 +6,7 @@ export interface BackendUser {
   userId: string;
   displayName: string | null;
   avatarId?: string | null;
+  avatarUrl?: string | null;
   role: "ADMIN" | "CLIENT";
   status: "ACTIVE" | "SUSPENDED";
 }
@@ -28,5 +29,26 @@ export async function logoutSession(): Promise<void> {
 
 export async function fetchCurrentUser(): Promise<{ user: BackendUser }> {
   const response = await api.get<ApiResponse<{ user: BackendUser }>>("/auth/me");
+  return handleApiResponse<{ user: BackendUser }>(response);
+}
+
+export async function uploadMyProfileAvatar(
+  fileBlob: Blob,
+  fileName = "avatar.webp",
+): Promise<{ user: BackendUser }> {
+  const formData = new FormData();
+  formData.append("avatar", fileBlob, fileName);
+  const response = await api.put<ApiResponse<{ user: BackendUser }>>(
+    "/profile/avatar",
+    formData,
+    { headers: { "Content-Type": "multipart/form-data" } },
+  );
+  return handleApiResponse<{ user: BackendUser }>(response);
+}
+
+export async function deleteMyProfileAvatar(): Promise<{ user: BackendUser }> {
+  const response = await api.delete<ApiResponse<{ user: BackendUser }>>(
+    "/profile/avatar",
+  );
   return handleApiResponse<{ user: BackendUser }>(response);
 }

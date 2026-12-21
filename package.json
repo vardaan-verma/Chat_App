@@ -51,6 +51,7 @@
     "radix-ui": "^1.4.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "react-easy-crop": "^6.2.5",
     "react-hook-form": "^7.55.0",
     "react-icons": "^5.4.0",
     "react-redux": "^9.2.0",

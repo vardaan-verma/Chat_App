@@ -474,6 +474,7 @@ export default function AdminUsersPage() {
                   <div className="flex items-center gap-3">
                     <UserAvatar
                       avatarId={client.avatarId}
+                      src={client.avatarUrl}
                       name={client.displayName || client.userId}
                       size="admin"
                     />

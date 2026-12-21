@@ -230,6 +230,7 @@ export function ChatDetails({ onClose, chat }: ChatDetailsProps) {
                       <div className="flex items-center gap-2 min-w-0">
                         <UserAvatar
                           avatarId={client.avatarId}
+                          src={client.avatarUrl}
                           name={client.displayName || client.userId}
                           size="sm"
                         />

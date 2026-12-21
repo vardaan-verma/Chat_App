@@ -1,3 +1,5 @@
+import { getChatApiUrl } from "@/config";
+
 export const ADMIN_AVATAR_ID = "avatar-20";
 
 export const CLIENT_AVATAR_IDS = Array.from(
@@ -20,6 +22,28 @@ export function avatarPathFromId(avatarId?: string | null): string {
   return "";
 }
 
+/**
+ * Resolves a custom backend-proxied avatar path (e.g. /api/v1/users/:id/avatar?v=2)
+ * into a full backend URL, falling back to the illustrated SVG avatar path.
+ */
+export function resolveBackendAvatarUrl(
+  customAvatarUrl?: string | null,
+  avatarId?: string | null,
+): string {
+  if (customAvatarUrl) {
+    if (customAvatarUrl.startsWith("/api/v1/")) {
+      return `${getChatApiUrl()}${customAvatarUrl}`;
+    }
+    if (
+      customAvatarUrl.startsWith("http://") ||
+      customAvatarUrl.startsWith("https://")
+    ) {
+      return customAvatarUrl;
+    }
+  }
+  return avatarPathFromId(avatarId);
+}
+
 export function resolveAvatarSrc(options: {
   avatarId?: string | null;
   src?: string | null;
@@ -27,8 +51,18 @@ export function resolveAvatarSrc(options: {
 }): string | null {
   const { avatarId, src, role } = options;
 
-  if (src && (src.startsWith("/avatars/") || src.startsWith("http://") || src.startsWith("https://") || src.startsWith("data:image/"))) {
-    return src;
+  if (src) {
+    if (src.startsWith("/api/v1/")) {
+      return `${getChatApiUrl()}${src}`;
+    }
+    if (
+      src.startsWith("/avatars/") ||
+      src.startsWith("http://") ||
+      src.startsWith("https://") ||
+      src.startsWith("data:image/")
+    ) {
+      return src;
+    }
   }
 
   if (isValidAvatarId(avatarId)) {
