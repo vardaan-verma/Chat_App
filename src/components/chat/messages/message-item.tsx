@@ -1,6 +1,7 @@
 "use client";
-import { MessageType, ParticipantsType } from "@/types";
+import { MessageType, ParticipantsType, StatusEnum } from "@/types";
 import { useCallback, useRef, useState } from "react";
+import { Reply } from "lucide-react";
 import {
   AttachmentPreviews,
   DateDivider,
@@ -15,11 +16,14 @@ import {
 import { UserAvatar } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { messageVariants } from "@/animations/chat/messageVariants";
+import { setReplyMessage } from "@/lib/redux/slices/current-chat-slice";
 
 import {
   useTouchActions,
+  useSwipeToReply,
   useEditMessageMutation,
   useSendMessageMutation,
+  useAppDispatch,
   useAppSelector,
 } from "@/hooks";
 import { motion } from "framer-motion";
@@ -83,7 +87,32 @@ export function MessageItem({
       longPressTimeoutRef,
       setIsLongPressed,
     );
+  const dispatch = useAppDispatch();
   const token = useAppSelector((state) => state.user.token);
+
+  const canSwipeReply =
+    !message._id.startsWith("temp-") &&
+    message.status !== StatusEnum.SENDING &&
+    message.status !== StatusEnum.FAILED;
+
+  const triggerReply = useCallback(() => {
+    dispatch(setReplyMessage(message));
+  }, [dispatch, message]);
+
+  const {
+    swipeOffset,
+    isSwiping,
+    progress,
+    thresholdReached,
+    handleSwipeTouchStart,
+    handleSwipeTouchMove,
+    handleSwipeTouchEnd,
+    handleSwipeTouchCancel,
+  } = useSwipeToReply({
+    enabled: canSwipeReply,
+    onReplyTrigger: triggerReply,
+    onHorizontalSwipeStart: handleTouchEnd,
+  });
 
   const handleEdit = useCallback(() => {
     if (onEdit && editContent.trim() && editContent !== message.content) {
@@ -123,7 +152,10 @@ export function MessageItem({
       >
         <motion.div
           data-message-id={message._id}
-          className={cn("mb-4 flex", isOwn ? "justify-end" : "justify-start")}
+          className={cn(
+            "relative mb-4 flex overflow-hidden touch-pan-y",
+            isOwn ? "justify-end" : "justify-start",
+          )}
           variants={messageVariants}
           initial="initial"
           animate="animate"
@@ -132,18 +164,53 @@ export function MessageItem({
           onMouseDown={handleMouseDown}
           onMouseUp={handleMouseUp}
           onMouseLeave={handleMouseUp}
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
+          onTouchStart={(e) => {
+            handleTouchStart();
+            handleSwipeTouchStart(e);
+          }}
+          onTouchMove={handleSwipeTouchMove}
+          onTouchEnd={() => {
+            handleTouchEnd();
+            handleSwipeTouchEnd();
+          }}
+          onTouchCancel={() => {
+            handleTouchEnd();
+            handleSwipeTouchCancel();
+          }}
           style={{
             transform: isLongPressed ? "scale(0.98)" : "scale(1)",
             transition: "transform 0.2s",
           }}
         >
+          {swipeOffset > 0 && (
+            <div
+              aria-hidden="true"
+              data-testid="swipe-reply-indicator"
+              className={cn(
+                "pointer-events-none absolute left-1 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full shadow-xs transition-colors",
+                thresholdReached
+                  ? "bg-emerald-600 text-white"
+                  : "bg-muted text-muted-foreground",
+              )}
+              style={{
+                opacity: progress,
+                transform: `scale(${0.65 + progress * 0.45})`,
+              }}
+            >
+              <Reply className="h-3.5 w-3.5" />
+            </div>
+          )}
           <div
             className={cn(
               "flex max-w-[80%] gap-2",
               isOwn ? "flex-row-reverse" : "flex-row",
             )}
+            style={{
+              transform: swipeOffset > 0 ? `translateX(${swipeOffset}px)` : undefined,
+              transition: isSwiping
+                ? "none"
+                : "transform 200ms cubic-bezier(0.22, 1, 0.36, 1)",
+            }}
           >
             {showAvatar ? (
               <UserAvatar
