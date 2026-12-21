@@ -1,41 +1,5 @@
-import { CardWrapper, VerificationPage } from "@/components";
-export const runtime = 'nodejs';
+import { redirect } from "next/navigation";
 
-
-export default async function Page({
-  searchParams,
-}: {
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
-}) {
-  const params = await searchParams;
-  const encodedEmail = params.email as string | undefined;
-  const encodedToken = params.token as string | undefined;
-
-  if (!encodedEmail || !encodedToken) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <CardWrapper
-          backButtonHref="/login"
-          backButtonLabel="Back to Login"
-          headerLabel="Error"
-        >
-          <p className="text-red-500">Invalid verification link.</p>
-        </CardWrapper>
-      </div>
-    );
-  }
-  return (
-    <div className="flex items-center justify-center min-h-screen">
-      <CardWrapper
-        backButtonHref="/login"
-        backButtonLabel="Back to Login"
-        headerLabel="Verify"
-      >
-        <VerificationPage
-          encodedEmail={encodedEmail}
-          encodedToken={encodedToken}
-        />
-      </CardWrapper>
-    </div>
-  );
+export default function VerifyPage() {
+  redirect("/login");
 }

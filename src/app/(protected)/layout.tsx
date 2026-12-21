@@ -18,9 +18,9 @@ export default function RootLayout({
         <AuthProvider>
           <QueryProvider>
             <SocketLayout>
-              <div className="flex flex-col h-screen w-full space-y-2">
+              <div className="flex flex-col h-dvh w-full overflow-x-hidden">
                 <NavMenu />
-                <main className="flex-1 overflow-x-hidden">
+                <main className="flex-1 min-h-0 overflow-x-hidden">
                   <OnlineCheckWrapper>
                     {children}
                   </OnlineCheckWrapper>

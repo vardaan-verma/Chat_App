@@ -1,11 +1,5 @@
-import { RegisterForm } from "@/components";
+import { redirect } from "next/navigation";
 
-const page = () => {
-  return (
-    <div className="min-h-screen flex justify-center items-center">
-      <RegisterForm />
-    </div>
-  );
-};
-
-export default page;
+export default function RegisterPage() {
+  redirect("/login");
+}

@@ -29,12 +29,12 @@ export function emitJoinChat(chatId: string): boolean {
   socket.emit(
     ChatEventEnum.JOIN_CHAT_EVENT,
     { chatId },
-    (response: { success: boolean; error?: string }) => {
-      if (response.success) {
+    (response: { success?: boolean; ok?: boolean; error?: string }) => {
+      if (response?.success || response?.ok) {
         console.log(`Successfully joined chat: ${chatId}`);
       } else {
-        console.error(
-          `Failed to join chat: ${response.error || "Unknown error"}`,
+        console.warn(
+          `Failed to join chat: ${response?.error || "Unknown error"}`,
         );
       }
     },

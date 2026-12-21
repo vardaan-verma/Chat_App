@@ -31,3 +31,4 @@ export * from "./toast";
 export * from "./tooltip";
 export * from "./textarea";
 export * from "./sheet";
+export * from "./user-avatar";

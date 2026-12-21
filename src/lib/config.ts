@@ -29,6 +29,15 @@ export const queryKeys = {
   connection: {
     health: ["connection", "health"],
   },
+  payments: {
+    all: ["payments"] as const,
+    my: ["payments", "my"] as const,
+    myHistory: (page: number) => ["payments", "my", "history", page] as const,
+    adminQrs: ["payments", "admin", "qrs"] as const,
+    adminList: (params: Record<string, string | number>) =>
+      ["payments", "admin", "list", params] as const,
+    adminAudit: (page: number) => ["payments", "admin", "audit", page] as const,
+  },
   groupChat: {
     detail: (groupChatId: string) => [
       ...queryKeys.chats.details(),

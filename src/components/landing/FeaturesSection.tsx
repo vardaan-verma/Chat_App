@@ -17,7 +17,7 @@ export function FeaturesSection() {
               Everything you need to stay connected
             </h2>
             <p className="max-w-[900px] text-zinc-500 md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed dark:text-zinc-400">
-              ChatApp combines the best features of messaging apps with
+              InsureTalk combines the best features of messaging apps with
               innovative new tools to make communication easier and more
               enjoyable.
             </p>

@@ -22,10 +22,14 @@ import {
   privacySwitches,
 } from "@/lib/settings/options";
 import { config } from "@/config";
-import { signout } from "@/actions/auth";
+import { useI18n } from "@/context/I18nProvider";
+import { logoutSession } from "@/services/auth/auth-operations";
+import { useRouter } from "next/navigation";
 
 export function SettingsForm() {
   const { setFontSize } = useSettings();
+  const { lang, setLang, t } = useI18n();
+  const router = useRouter();
 
   const handleSaveChanges = () => {
     toast.success("Settings saved successfully");
@@ -33,7 +37,16 @@ export function SettingsForm() {
 
   const handleResetDefaults = () => {
     setFontSize("medium");
+    setLang("en");
     toast.success("Settings reset to defaults");
+  };
+
+  const handleLogout = async () => {
+    try {
+      await logoutSession();
+    } finally {
+      router.replace("/login");
+    }
   };
 
   const footer = (
@@ -64,6 +77,30 @@ export function SettingsForm() {
           <TabsTrigger value="privacy">Privacy</TabsTrigger>
         </TabsList>
         <TabsContent value="appearance">
+          <div className="mb-4">
+            <SettingsCard
+              title={t.settings.languageTitle}
+              description={t.settings.languageDesc}
+              footer={null}
+            >
+            <div className="flex gap-3">
+              <Button
+                type="button"
+                variant={lang === "en" ? "default" : "outline"}
+                onClick={() => setLang("en")}
+              >
+                {t.settings.english}
+              </Button>
+              <Button
+                type="button"
+                variant={lang === "hi" ? "default" : "outline"}
+                onClick={() => setLang("hi")}
+              >
+                {t.settings.hindi}
+              </Button>
+            </div>
+          </SettingsCard>
+          </div>
           <SettingsCard
             title="Appearance"
             description={`Customize how ${config.appName} looks and feels.`}
@@ -96,9 +133,9 @@ export function SettingsForm() {
       <Button
         variant="destructive"
         className="w-full mt-4"
-        onClick={() => signout()}
+        onClick={handleLogout}
       >
-        Sign Out
+        {t.nav.logout}
       </Button>
     </motion.div>
   );

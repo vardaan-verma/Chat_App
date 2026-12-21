@@ -10,6 +10,7 @@ import {
   ChatType,
   MessageType,
 } from "@/types";
+import { BackendMessage, mapMessage } from "../chat/mappers";
 
 // Pin a message in a chat
 export const pinMessage = async ({
@@ -64,10 +65,9 @@ export const getAllMessages = async ({
   limit,
   before,
   after,
-  token,
 }: {
   chatId: string;
-  token: string;
+  token?: string;
   page?: number;
   limit?: number;
   before?: string;
@@ -94,7 +94,7 @@ export const getAllMessages = async ({
     return await withConnectionCheck(async () => {
       const response = await api.get<
         ApiResponse<{
-          messages: MessageType[];
+          messages: BackendMessage[];
           pagination: {
             total: number;
             page: number;
@@ -102,14 +102,10 @@ export const getAllMessages = async ({
             hasMore: boolean;
           };
         }>
-      >(url, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
+      >(url);
       const result = handleApiResponse(response);
       return {
-        messages: result.messages,
+        messages: result.messages.map(mapMessage),
         total: result.pagination.total,
         page: result.pagination.page,
         limit: result.pagination.limit,
@@ -124,33 +120,74 @@ export const getAllMessages = async ({
 export const sendMessage = async ({
   chatId,
   content,
-  token,
   attachments,
   replyToId,
+  clientMessageId: providedClientMessageId,
+  onUploadProgress,
+  signal,
 }: {
   chatId: string;
   content: string;
-  token: string;
-  attachments?: AttachmentResponse[];
+  token?: string;
+  attachments?: Array<File | AttachmentResponse>;
   replyToId?: string;
+  clientMessageId?: string;
+  onUploadProgress?: (percent: number) => void;
+  signal?: AbortSignal;
 }) => {
   try {
     return await withConnectionCheck(async () => {
-      const response = await api.post<ApiResponse<MessageType>>(
+      const clientMessageId =
+        providedClientMessageId ||
+        (typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
+      const fileAttachments = (attachments || []).filter(
+        (f): f is File => typeof File !== "undefined" && f instanceof File,
+      );
+
+      if (fileAttachments.length > 0) {
+        const formData = new FormData();
+        formData.append("content", content);
+        formData.append("clientMessageId", clientMessageId);
+        if (replyToId) formData.append("replyToId", replyToId);
+        for (const file of fileAttachments) {
+          formData.append("attachments", file);
+        }
+
+        const response = await api.post<ApiResponse<BackendMessage>>(
+          `/messages/${chatId}`,
+          formData,
+          {
+            withCredentials: true,
+            headers: {
+              "Content-Type": "multipart/form-data",
+            },
+            signal,
+            onUploadProgress: (evt: { loaded: number; total?: number }) => {
+              if (onUploadProgress && evt.total) {
+                onUploadProgress(Math.round((evt.loaded * 100) / evt.total));
+              }
+            },
+          } as unknown as Parameters<typeof api.post>[2],
+        );
+        return mapMessage(handleApiResponse(response));
+      }
+
+      const response = await api.post<ApiResponse<BackendMessage>>(
         `/messages/${chatId}`,
         {
           content,
           replyToId,
-          attachments,
+          clientMessageId,
         },
         {
           withCredentials: true,
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
+          signal,
+        } as unknown as Parameters<typeof api.post>[2],
       );
-      return handleApiResponse(response);
+      return mapMessage(handleApiResponse(response));
     });
   } catch (error) {
     return handleApiError(error);
@@ -161,28 +198,21 @@ export const deleteMessage = async ({
   chatId,
   messageId,
   forEveryone,
-  token,
 }: {
   chatId: string;
   messageId: string;
   forEveryone?: boolean;
-  token: string;
+  token?: string;
 }) => {
   try {
     return await withConnectionCheck(async () => {
-      if (forEveryone) {
-        const response = await api.delete<ApiResponse<MessageType>>(
-          `/messages/${chatId}/${messageId}`,
-          { headers: { Authorization: `Bearer ${token}` } },
-        );
-        return handleApiResponse(response);
-      } else {
-        const response = await api.delete<ApiResponse<MessageType>>(
-          `/messages/${chatId}/${messageId}/me`,
-          { headers: { Authorization: `Bearer ${token}` } },
-        );
-        return handleApiResponse(response);
-      }
+      const url = forEveryone
+        ? `/messages/${chatId}/${messageId}`
+        : `/messages/${chatId}/${messageId}/me`;
+      const response = await api.delete<
+        ApiResponse<{ chatId: string; messageId: string }>
+      >(url, { withCredentials: true });
+      return handleApiResponse(response);
     });
   } catch (error) {
     return handleApiError(error);
@@ -250,14 +280,28 @@ export const markMessagesAsRead = async ({
 }: {
   chatId: string;
   messageIds?: string[];
-  token: string;
-}) => {
+  token?: string;
+}): Promise<{
+  chatId: string;
+  readCount: number;
+  unreadCount: number;
+  messageIds: string[];
+  readAt: string;
+}> => {
   try {
     return await withConnectionCheck(async () => {
-      const response = await api.post<ApiResponse<MessageType[]>>(
+      const response = await api.post<
+        ApiResponse<{
+          chatId: string;
+          readCount: number;
+          unreadCount: number;
+          messageIds: string[];
+          readAt: string;
+        }>
+      >(
         `/messages/${chatId}/read`,
         { messageIds },
-        { headers: { Authorization: `Bearer ${token}` } },
+        token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
       );
       return handleApiResponse(response);
     });

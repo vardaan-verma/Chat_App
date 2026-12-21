@@ -5,6 +5,7 @@ declare module "next-auth" {
   interface User {
     id: string;
     username: string;
+    avatarId?: string | null;
     avatarUrl: string | null;
     name: string | null;
     email: string;

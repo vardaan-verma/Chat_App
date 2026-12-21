@@ -13,6 +13,7 @@ export interface ChatType {
   name: string;
   lastMessage: MessageType | null;
   avatarUrl: string;
+  unreadCount: number;
   participants: ParticipantsType[];
   admin: string;
   type: "direct" | "group" | "channel";

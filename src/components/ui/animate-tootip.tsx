@@ -8,8 +8,8 @@ import {
   useMotionValue,
   useSpring,
 } from "framer-motion";
-import Image from "next/image";
 import { ParticipantsType } from "@/types";
+import { UserAvatar } from "./user-avatar";
 
 export const AnimatedTooltip = ({ items }: { items: ParticipantsType[] }) => {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
@@ -25,7 +25,7 @@ export const AnimatedTooltip = ({ items }: { items: ParticipantsType[] }) => {
     useTransform(x, [-100, 100], [-50, 50]),
     springConfig,
   );
-  const handleMouseMove = (event: React.MouseEvent<HTMLImageElement>) => {
+  const handleMouseMove = (event: React.MouseEvent<HTMLDivElement>) => {
     const halfWidth = event.currentTarget.offsetWidth / 2;
     x.set(event.nativeEvent.offsetX - halfWidth);
   };
@@ -35,17 +35,16 @@ export const AnimatedTooltip = ({ items }: { items: ParticipantsType[] }) => {
       {items.map((item, index) => (
         <div
           className="group relative truncate -mr-4"
-          key={item.name}
+          key={item.userId || item.name}
           onMouseEnter={() => setHoveredIndex(index)}
           onMouseLeave={() => setHoveredIndex(null)}
+          onMouseMove={handleMouseMove}
         >
-          <Image
-            onMouseMove={handleMouseMove}
-            height={100}
-            width={100}
-            src={item.avatarUrl || ""}
-            alt={item.name}
-            className="relative !m-0 rounded-full border-2 border-white object-cover object-top !p-0 transition duration-500 group-hover:z-30 group-hover:scale-105 h-8 w-8"
+          <UserAvatar
+            src={item.avatarUrl}
+            name={item.name}
+            size="sm"
+            className="relative !m-0 border-2 border-white !p-0 transition duration-500 group-hover:z-30 group-hover:scale-105"
           />
           <AnimatePresence mode="popLayout">
             {hoveredIndex === index && (

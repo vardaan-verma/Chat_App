@@ -1,0 +1,32 @@
+import { api, handleApiResponse } from "../api-client";
+import { ApiResponse } from "@/types";
+
+export interface BackendUser {
+  id: string;
+  userId: string;
+  displayName: string | null;
+  avatarId?: string | null;
+  role: "ADMIN" | "CLIENT";
+  status: "ACTIVE" | "SUSPENDED";
+}
+
+export async function loginWithUserId(payload: {
+  userId: string;
+  password: string;
+}): Promise<{ user: BackendUser }> {
+  const response = await api.post<ApiResponse<{ user: BackendUser }>>(
+    "/auth/login",
+    payload,
+  );
+  return handleApiResponse<{ user: BackendUser }>(response);
+}
+
+export async function logoutSession(): Promise<void> {
+  const response = await api.post<ApiResponse<null>>("/auth/logout");
+  handleApiResponse<null>(response);
+}
+
+export async function fetchCurrentUser(): Promise<{ user: BackendUser }> {
+  const response = await api.get<ApiResponse<{ user: BackendUser }>>("/auth/me");
+  return handleApiResponse<{ user: BackendUser }>(response);
+}

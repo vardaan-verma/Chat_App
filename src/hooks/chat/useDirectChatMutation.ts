@@ -1,8 +1,14 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createOrGetAOneOnOneChat, deleteOneOnOneChat } from "@/services/chat";
-import { useAppDispatch, useAppSelector } from "@/hooks";
+import { InfiniteData, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  createOrGetAOneOnOneChat,
+  deleteChatForEveryone,
+  deleteChatForMe,
+} from "@/services/chat";
+import { useAppDispatch } from "@/hooks";
 import { setCurrentChat } from "@/lib/redux/slices/current-chat-slice";
 import { queryKeys } from "@/lib/config";
+import { ChatType } from "@/types";
 import { useRouter } from "next/navigation";
 
 export function useCreateDirectChatMutation() {
@@ -22,7 +28,6 @@ export function useCreateDirectChatMutation() {
 export function useDeleteDirectChatMutation() {
   const dispatch = useAppDispatch();
   const queryClient = useQueryClient();
-  const token = useAppSelector((state) => state.user.token);
   return useMutation({
     mutationFn: ({
       chatId,
@@ -30,12 +35,39 @@ export function useDeleteDirectChatMutation() {
     }: {
       chatId: string;
       forEveryone: boolean;
-    }) => deleteOneOnOneChat({ chatId, token: token!, forEveryone }),
-    onSuccess: (data, variables) => {
+    }) =>
+      forEveryone ? deleteChatForEveryone(chatId) : deleteChatForMe(chatId),
+    onSuccess: (_data, variables) => {
       dispatch(setCurrentChat(null));
       queryClient.removeQueries({
         queryKey: queryKeys.chats.detail(variables.chatId),
       });
+      queryClient.removeQueries({
+        queryKey: queryKeys.messages.infinite(variables.chatId, 20),
+      });
+      queryClient.setQueryData<InfiniteData<{ chats: ChatType[] }>>(
+        queryKeys.chats.infinite(20),
+        (old) => {
+          if (!old) return old;
+          return {
+            ...old,
+            pages: old.pages.map((page) => ({
+              ...page,
+              chats: page.chats.filter((c) => c._id !== variables.chatId),
+            })),
+          };
+        },
+      );
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.chats.infinite(20),
+      });
+    },
+    onError: (error) => {
+      const msg =
+        error && typeof error === "object" && "message" in error
+          ? String((error as { message: unknown }).message)
+          : "Failed to delete conversation.";
+      toast.error(msg);
     },
   });
 }

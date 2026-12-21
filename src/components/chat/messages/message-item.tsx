@@ -12,13 +12,14 @@ import {
   ReactionsDisplay,
   ReplyPreview,
 } from "@/components";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui";
+import { UserAvatar } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { messageVariants } from "@/animations/chat/messageVariants";
 
 import {
   useTouchActions,
   useEditMessageMutation,
+  useSendMessageMutation,
   useAppSelector,
 } from "@/hooks";
 import { motion } from "framer-motion";
@@ -49,6 +50,23 @@ export function MessageItem({
     (user) => user.userId === message.sender.userId,
   );
   const { mutate: onEdit } = useEditMessageMutation();
+  const { mutate: retrySend } = useSendMessageMutation();
+  const handleRetryMessage = useCallback(() => {
+    retrySend({
+      chatId: message.chatId,
+      content: message.content,
+      clientMessageId: message.clientMessageId,
+      attachments: message.pendingFiles,
+      replyToId: message.replyToId,
+    });
+  }, [
+    retrySend,
+    message.chatId,
+    message.content,
+    message.clientMessageId,
+    message.pendingFiles,
+    message.replyToId,
+  ]);
   const replySender = replyMessage
     ? participants.find((user) => user.userId === replyMessage.sender.userId)
     : null;
@@ -101,6 +119,7 @@ export function MessageItem({
         isOwn={isOwn}
         onEdit={() => setEditMode(true)}
         onCopy={handleCopyToClipboard}
+        onRetry={handleRetryMessage}
       >
         <motion.div
           data-message-id={message._id}
@@ -126,22 +145,20 @@ export function MessageItem({
               isOwn ? "flex-row-reverse" : "flex-row",
             )}
           >
-            {showAvatar && !isOwn ? (
-              <Avatar className="h-8 w-8">
-                <AvatarImage
-                  src={sender?.avatarUrl || ""}
-                  alt={sender?.name || ""}
-                />
-                <AvatarFallback>
-                  {sender?.name?.slice(0, 2).toUpperCase() || "U"}
-                </AvatarFallback>
-              </Avatar>
+            {showAvatar ? (
+              <UserAvatar
+                src={message.sender.avatarUrl || sender?.avatarUrl}
+                name={message.sender.name || sender?.name || "User"}
+                size="message"
+              />
             ) : (
-              <div className="w-8" />
+              <div className="w-[38px] shrink-0" />
             )}
             <div>
-              {showAvatar && !isOwn && sender && (
-                <p className="mb-1 text-xs font-medium">{sender.name}</p>
+              {showAvatar && !isOwn && (
+                <p className="mb-1 text-xs font-medium">
+                  {sender?.name || message.sender.name}
+                </p>
               )}
               <div
                 className={cn("space-y-2", isOwn ? "items-end" : "items-start")}
@@ -190,7 +207,11 @@ export function MessageItem({
                   />
                 )}
               </div>
-              <MessageTimestampStatus message={message} isOwn={isOwn} />
+              <MessageTimestampStatus
+                message={message}
+                isOwn={isOwn}
+                onRetry={handleRetryMessage}
+              />
             </div>
           </div>
         </motion.div>

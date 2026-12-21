@@ -1,14 +1,12 @@
 "use client";
 import { ArrowLeft } from "lucide-react";
 import { ChatType } from "@/types";
-import { useAppSelector, useGetUserByUsernameQuery } from "@/hooks";
+import { useAppSelector } from "@/hooks";
 import { useMemo } from "react";
 import {
   AnimatedTooltip,
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
   Button,
+  UserAvatar,
 } from "@/components/ui";
 import { HeaderActions } from "@/components";
 
@@ -25,24 +23,31 @@ export function ChatHeader({
   onToggleDetails,
   onBack,
 }: ChatHeaderProps) {
-  const username = useAppSelector((state) => state.user.user?.username);
-  const user = useGetUserByUsernameQuery(username).data;
-  const isAdmin = chat.admin === user?.id;
-  const onlineUserIds = useAppSelector(
-    (state) => state.onlineUsers.onlineUserIds,
+  const user = useAppSelector((state) => state.user.user);
+  const isAdmin = chat.admin === user?.id || user?.role === "ADMIN";
+  const rawOnlineUserIds = useAppSelector(
+    (state) => state.onlineUsers?.onlineUserIds,
+  );
+  const onlineUserIds = useMemo(
+    () => rawOnlineUserIds ?? [],
+    [rawOnlineUserIds],
   );
   const isOnline = useMemo(
-    () => onlineUserIds.some((p) => p !== user?.id),
-    [onlineUserIds, user?.id],
+    () =>
+      onlineUserIds.some(
+        (p) => p !== userId && chat.participants.some((m) => m.userId === p),
+      ),
+    [onlineUserIds, userId, chat.participants],
   );
 
   let title: string;
   let avatar: string | undefined;
   if (chat.type === "direct") {
-    [title, avatar] = [
-      chat.participants.filter((p) => p.userId !== userId)[0].name,
-      chat.participants.filter((p) => p.userId !== userId)[0].avatarUrl,
-    ];
+    const other =
+      chat.participants.find((p) => p.userId !== userId) ||
+      chat.participants[0];
+    title = other?.name || "Direct Chat";
+    avatar = other?.avatarUrl;
   } else {
     title = chat.name;
     avatar = chat.avatarUrl;
@@ -63,10 +68,13 @@ export function ChatHeader({
       )}
 
       <div className="flex flex-1 items-center">
-        <Avatar className="h-9 w-9 mr-3">
-          <AvatarImage src={avatar} alt={title} />
-          <AvatarFallback>{title.substring(0, 2).toUpperCase()}</AvatarFallback>
-        </Avatar>
+        <UserAvatar
+          src={avatar}
+          name={title}
+          size="conversation"
+          group={chat.type === "group"}
+          className="mr-3"
+        />
 
         <div className="flex flex-col">
           <div className="flex items-center">

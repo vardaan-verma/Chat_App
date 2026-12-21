@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <clipPath id="clip-avatar-07">
+      <circle cx="100" cy="100" r="100"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#clip-avatar-07)">
+    <circle cx="100" cy="100" r="100" fill="#D0DCFF"/>
+    
+    
+        <path d="M40,200 C43,158 63,144 86,141 L114,141 C137,144 157,158 160,200 Z" fill="#232A39"/>
+        <path d="M74,142 C82,158 118,158 126,142 C117,138 83,138 74,142 Z" fill="#171C27"/>
+        <path d="M88,155 L86,178 M112,155 L114,178" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" opacity="0.7"/>
+      
+    <rect x="88" y="122" width="24" height="25" rx="10" fill="#E0A27A"/>
+    <path d="M88,125 Q100,136 112,125 L112,135 Q100,142 88,135 Z" fill="#E0A27A" opacity="0.65"/>
+    <circle cx="59" cy="95" r="8.5" fill="#F7C5A2"/>
+    <circle cx="141" cy="95" r="8.5" fill="#F7C5A2"/>
+    <circle cx="60" cy="95" r="4" fill="#E0A27A" opacity="0.5"/>
+    <circle cx="140" cy="95" r="4" fill="#E0A27A" opacity="0.5"/>
+    <path d="M62,84 C62,56 79,44 100,44 C121,44 138,56 138,84 C138,113 122,131 100,131 C78,131 62,113 62,84 Z" fill="#F7C5A2"/>
+    <ellipse cx="74" cy="102" rx="6.5" ry="3.8" fill="#F29487" opacity="0.4"/>
+    <ellipse cx="126" cy="102" rx="6.5" ry="3.8" fill="#F29487" opacity="0.4"/>
+    <path d="M98,95 Q102,99 98,102" stroke="#E0A27A" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+    
+      <g>
+        <path d="M62,84 L138,84" stroke="#181A22" stroke-width="3"/>
+        <rect x="65" y="79" width="30" height="20" rx="5" fill="#16181F"/>
+        <rect x="105" y="79" width="30" height="20" rx="5" fill="#16181F"/>
+        <rect x="95" y="84" width="10" height="3.5" fill="#16181F"/>
+        <path d="M70,83 L80,83 L73,93 L68,93 Z" fill="#FFFFFF" opacity="0.22"/>
+        <path d="M110,83 L120,83 L113,93 L108,93 Z" fill="#FFFFFF" opacity="0.22"/>
+      </g>
+    
+    
+    <path d="M90,111 Q102,116 112,109" stroke="#8C483B" stroke-width="3" stroke-linecap="round" fill="none"/>
+    
+        <path d="M59,84 C57,62 66,46 78,40 L84,30 L98,38 L113,29 L120,40 C134,46 143,62 141,84 C135,69 124,60 108,58 C95,64 81,62 72,58 C65,64 61,73 59,84 Z" fill="#2B2222"/>
+      
+    
+  </g>
+</svg>

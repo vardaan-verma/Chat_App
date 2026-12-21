@@ -5,30 +5,16 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
-  ContextMenuPortal,
   ContextMenuSeparator,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/components/ui";
-import {
-  Copy,
-  Pencil,
-  Reply,
-  Smile,
-  Trash2,
-  RefreshCw,
-  Pin,
-} from "lucide-react";
+import { Copy, Reply, Trash2, RefreshCw } from "lucide-react";
 import {
   useDeleteMessageMutation,
   useAppDispatch,
   useAppSelector,
-  useReactToMessageMutation,
 } from "@/hooks";
 import { setReplyMessage } from "@/lib/redux/slices/current-chat-slice";
-import EmojiPicker, { SkinTones, Theme } from "emoji-picker-react";
 
 interface MessageContextMenuProps {
   message: MessageType;
@@ -47,19 +33,30 @@ export function MessageContextMenu({
   isOwn,
   children,
   onCopy,
-  onEdit,
   onRetry,
-  onPin,
-  onUnpin,
-  isPinned,
 }: MessageContextMenuProps) {
   const { mutate: onDelete } = useDeleteMessageMutation();
-  const { mutate: onReact } = useReactToMessageMutation();
   const dispatch = useAppDispatch();
-  const onReply = (message: MessageType) => {
-    dispatch(setReplyMessage(message));
-  };
+  const currentUser = useAppSelector((state) => state.user.user);
   const token = useAppSelector((state) => state.user.token);
+
+  const canDeleteForEveryone = isOwn || currentUser?.role === "ADMIN";
+
+  const onReply = (msg: MessageType) => {
+    dispatch(setReplyMessage(msg));
+  };
+
+  const handleDeleteForEveryone = () => {
+    const confirmed = window.confirm(
+      "Delete this message for everyone? All participants and attachments for this message will lose access permanently.",
+    );
+    if (!confirmed) return;
+    onDelete({
+      message,
+      forEveryone: true,
+      token: token!,
+    });
+  };
 
   return (
     <ContextMenu>
@@ -80,59 +77,11 @@ export function MessageContextMenu({
               <Copy className="mr-2 h-4 w-4" />
               Copy
             </ContextMenuItem>
-            {isPinned !== undefined && (
-              <ContextMenuItem
-                onClick={() =>
-                  isPinned
-                    ? onUnpin && onUnpin(message._id)
-                    : onPin && onPin(message._id)
-                }
-              >
-                <Pin className="mr-2 h-4 w-4" />
-                {isPinned ? "Unpin Message" : "Pin Message"}
-              </ContextMenuItem>
-            )}
-            {isOwn && onEdit && (
-              <ContextMenuItem onClick={onEdit}>
-                <Pencil className="mr-2 h-4 w-4" />
-                Edit
-              </ContextMenuItem>
-            )}
-            <ContextMenuSub>
-              <ContextMenuSubTrigger>
-                <Smile className="mr-2 h-4 w-4" />
-                React
-              </ContextMenuSubTrigger>
-              <ContextMenuPortal>
-                <ContextMenuSubContent className="p-2">
-                  <div className="flex flex-wrap gap-2 max-w-48">
-                    <EmojiPicker
-                      reactionsDefaultOpen
-                      searchDisabled
-                      theme={Theme.AUTO}
-                      defaultSkinTone={SkinTones.NEUTRAL}
-                      onEmojiClick={(emoji) => {
-                        onReact({
-                          chatId: message.chatId,
-                          emoji: emoji.emoji,
-                          messageId: message._id,
-                          token: token!,
-                        });
-                      }}
-                    />
-                  </div>
-                </ContextMenuSubContent>
-              </ContextMenuPortal>
-            </ContextMenuSub>
-          </>
-        )}
-        {isOwn && (
-          <>
             <ContextMenuSeparator />
             <ContextMenuItem
               onClick={() =>
                 onDelete({
-                  message: message,
+                  message,
                   forEveryone: false,
                   token: token!,
                 })
@@ -142,19 +91,15 @@ export function MessageContextMenu({
               <Trash2 className="mr-2 h-4 w-4" />
               Delete for me
             </ContextMenuItem>
-            <ContextMenuItem
-              onClick={() =>
-                onDelete({
-                  message: message,
-                  forEveryone: true,
-                  token: token!,
-                })
-              }
-              className="text-destructive focus:text-destructive"
-            >
-              <Trash2 className="mr-2 h-4 w-4" />
-              Delete for Everyone
-            </ContextMenuItem>
+            {canDeleteForEveryone && (
+              <ContextMenuItem
+                onClick={handleDeleteForEveryone}
+                className="text-destructive focus:text-destructive"
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                Delete for Everyone
+              </ContextMenuItem>
+            )}
           </>
         )}
       </ContextMenuContent>

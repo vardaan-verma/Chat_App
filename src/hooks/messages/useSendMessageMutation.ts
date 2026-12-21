@@ -6,15 +6,44 @@ import {
 import { ChatType, MessagesPageData, MessageType, StatusEnum } from "@/types";
 import { queryKeys } from "@/lib/config";
 import { useAppSelector } from "@/hooks";
-import { sendMessageAction } from "@/actions/chat";
+import { sendMessage } from "@/services/message/message-operations";
+
+function createClientMessageId(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
 
 export function useSendMessageMutation() {
   const queryClient = useQueryClient();
   const sender = useAppSelector((state) => state.user.user!);
   return useMutation({
-    mutationFn: sendMessageAction,
+    mutationFn: async (variable: {
+      chatId: string;
+      content: string;
+      clientMessageId?: string;
+      token?: string;
+      attachments?: File[];
+      replyToId?: string;
+      onUploadProgress?: (percent: number) => void;
+      signal?: AbortSignal;
+    }) => {
+      return sendMessage({
+        chatId: variable.chatId,
+        content: variable.content,
+        clientMessageId: variable.clientMessageId,
+        attachments: variable.attachments,
+        replyToId: variable.replyToId,
+        onUploadProgress: variable.onUploadProgress,
+        signal: variable.signal,
+      });
+    },
     onMutate: async (variable) => {
       const { chatId, content, replyToId, attachments = [] } = variable;
+      const clientMessageId =
+        variable.clientMessageId || createClientMessageId();
+      variable.clientMessageId = clientMessageId;
+
       await queryClient.cancelQueries({
         queryKey: queryKeys.messages.infinite(chatId, 20),
       });
@@ -25,7 +54,7 @@ export function useSendMessageMutation() {
       const placeholderAttachments = attachments.map((file) => ({
         name: file.name,
         url: "",
-        size: Math.round(file.size / 1024).toString(),
+        size: String(file.size),
         type: file.type.startsWith("image/")
           ? ("image" as const)
           : file.type.startsWith("video/")
@@ -35,7 +64,9 @@ export function useSendMessageMutation() {
       }));
 
       const optimisticMessage: MessageType = {
-        _id: `temp-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        _id: `temp-${clientMessageId}`,
+        clientMessageId,
+        pendingFiles: attachments,
         chatId,
         content,
         createdAt: new Date(),
@@ -43,9 +74,9 @@ export function useSendMessageMutation() {
         reactions: [],
         replyToId: replyToId,
         sender: {
-          avatarUrl: sender.avatarUrl || "",
-          userId: sender.id!,
-          name: sender.name || sender.username,
+          avatarUrl: sender?.avatarUrl || "",
+          userId: sender?.id || "",
+          name: sender?.name || sender?.username || "You",
         },
         receivers: [],
         attachments: placeholderAttachments,
@@ -59,10 +90,31 @@ export function useSendMessageMutation() {
         readBy: [],
         deletedFor: [],
       };
+
       queryClient.setQueryData<InfiniteData<MessagesPageData>>(
         queryKeys.messages.infinite(chatId, 20),
         (old) => {
-          if (!old) return;
+          if (!old) return old;
+          const existingFailed = old.pages.some((page) =>
+            page.messages.some(
+              (m) => m.clientMessageId === clientMessageId,
+            ),
+          );
+
+          if (existingFailed) {
+            return {
+              ...old,
+              pages: old.pages.map((page) => ({
+                ...page,
+                messages: page.messages.map((m) =>
+                  m.clientMessageId === clientMessageId
+                    ? { ...m, status: StatusEnum.SENDING }
+                    : m,
+                ),
+              })),
+            };
+          }
+
           const newPages = [...old.pages];
           if (newPages[0]) {
             newPages[0] = {
@@ -73,32 +125,44 @@ export function useSendMessageMutation() {
           return { ...old, pages: newPages };
         },
       );
+
       queryClient.setQueryData<InfiniteData<{ chats: ChatType[] }>>(
         queryKeys.chats.infinite(20),
         (old) => {
-          if (!old) return;
+          if (!old) return old;
           const newChats = old.pages.map((page) => ({
             ...page,
-            chats: page.chats.map((chat) => {
-              if (chat._id === chatId) {
-                return {
-                  ...chat,
-                  lastMessage: optimisticMessage,
-                };
-              }
-              return chat;
-            }),
+            chats: page.chats.map((chat) =>
+              chat._id === chatId
+                ? { ...chat, lastMessage: optimisticMessage }
+                : chat,
+            ),
           }));
           return { ...old, pages: newChats };
         },
       );
-      return { previousMessages, optimisticMessage };
+
+      return { previousMessages, optimisticMessage, clientMessageId };
     },
     onError: (error, variables, context) => {
-      if (context?.previousMessages) {
-        queryClient.setQueryData(
+      if (context?.clientMessageId) {
+        queryClient.setQueryData<InfiniteData<MessagesPageData>>(
           queryKeys.messages.infinite(variables.chatId, 20),
-          context.previousMessages,
+          (old) => {
+            if (!old) return old;
+            return {
+              ...old,
+              pages: old.pages.map((page) => ({
+                ...page,
+                messages: page.messages.map((msg) =>
+                  msg.clientMessageId === context.clientMessageId ||
+                  msg._id === context.optimisticMessage._id
+                    ? { ...msg, status: StatusEnum.FAILED }
+                    : msg,
+                ),
+              })),
+            };
+          },
         );
       }
       console.error("Error sending message:", error);
@@ -113,22 +177,32 @@ export function useSendMessageMutation() {
           );
 
           if (realMessageExists) {
-            const newPages = old.pages.map((page) => ({
-              ...page,
-              messages: page.messages.filter(
-                (msg) => msg._id !== context.optimisticMessage._id,
-              ),
-            }));
-            return { ...old, pages: newPages };
+            return {
+              ...old,
+              pages: old.pages.map((page) => ({
+                ...page,
+                messages: page.messages.filter(
+                  (msg) =>
+                    msg._id !== context.optimisticMessage._id &&
+                    msg.clientMessageId !== context.clientMessageId,
+                ),
+              })),
+            };
           }
 
-          const newPages = old.pages.map((page) => ({
-            ...page,
-            messages: page.messages.map((msg) =>
-              msg._id === context.optimisticMessage._id ? data : msg,
-            ),
-          }));
-          return { ...old, pages: newPages };
+          return {
+            ...old,
+            pages: old.pages.map((page) => ({
+              ...page,
+              messages: page.messages.map((msg) =>
+                msg._id === context.optimisticMessage._id ||
+                (context.clientMessageId &&
+                  msg.clientMessageId === context.clientMessageId)
+                  ? data
+                  : msg,
+              ),
+            })),
+          };
         },
       );
 
@@ -136,19 +210,17 @@ export function useSendMessageMutation() {
         queryKeys.chats.infinite(20),
         (old) => {
           if (!old) return old;
-          const newPages = old.pages.map((page) => ({
-            ...page,
-            chats: page.chats.map((chat) => {
-              if (chat._id === variables.chatId) {
-                return {
-                  ...chat,
-                  lastMessage: data,
-                };
-              }
-              return chat;
-            }),
-          }));
-          return { ...old, pages: newPages };
+          return {
+            ...old,
+            pages: old.pages.map((page) => ({
+              ...page,
+              chats: page.chats.map((chat) =>
+                chat._id === variables.chatId
+                  ? { ...chat, lastMessage: data }
+                  : chat,
+              ),
+            })),
+          };
         },
       );
     },

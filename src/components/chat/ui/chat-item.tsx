@@ -8,10 +8,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
   Button,
+  UserAvatar,
 } from "@/components/ui";
 import { formatDistanceToNow } from "date-fns";
 import {
@@ -28,7 +26,9 @@ interface ChatItemProps {
 }
 
 export function ChatItem({ chat }: ChatItemProps) {
-  const { name, avatarUrl, lastMessage } = chat;
+  const { name, avatarUrl, lastMessage, unreadCount = 0 } = chat;
+  const hasUnread = unreadCount > 0;
+  const unreadLabel = unreadCount > 99 ? "99+" : String(unreadCount);
   const dispatch = useAppDispatch();
   const { mutate: handleDeleteDirectChat } = useDeleteDirectChatMutation();
   const { mutate: handleDeleteGroupChat } = useDeleteGroupChatMutation();
@@ -41,26 +41,38 @@ export function ChatItem({ chat }: ChatItemProps) {
     dispatch(setCurrentChat(chat));
   };
 
+  const isAdmin = currentUser?.role === "ADMIN";
+
   const onDelete = (forEveryone: boolean) => {
+    if (forEveryone && !isAdmin) return;
+    if (forEveryone) {
+      const confirmed = window.confirm(
+        chat.type === "group"
+          ? `Permanently delete group "${chat.name}" and all its messages and attachments for everyone?`
+          : `Permanently delete this private conversation and all its messages and attachments for everyone?`,
+      );
+      if (!confirmed) return;
+    }
+
     if (chat.type === "direct") {
       handleDeleteDirectChat({ chatId: chat._id, forEveryone });
     } else if (chat.type === "group") {
-      handleDeleteGroupChat({ chatId: chat._id });
+      handleDeleteGroupChat({ chatId: chat._id, forEveryone });
     }
     if (chat._id === currentChat?._id) {
       dispatch(setCurrentChat(null));
-      router.push(`/chats`);
+      router.replace(`/chats`);
     }
   };
 
   let title: string;
   let avatar: string | undefined;
   if (chat.type === "direct") {
-    [title, avatar] = [
-      chat.participants.filter((p) => p.userId !== currentUser?.id)[0].name,
-      chat.participants.filter((p) => p.userId !== currentUser?.id)[0]
-        .avatarUrl,
-    ];
+    const other =
+      chat.participants.find((p) => p.userId !== currentUser?.id) ||
+      chat.participants[0];
+    title = other?.name || name || "Direct Chat";
+    avatar = other?.avatarUrl;
   } else {
     title = name;
     avatar = avatarUrl;
@@ -77,15 +89,26 @@ export function ChatItem({ chat }: ChatItemProps) {
       whileTap={{ scale: 0.98 }}
       layout
     >
-      <Avatar>
-        <AvatarImage src={avatar} alt={title} />
-        <AvatarFallback>{title.slice(0, 2).toUpperCase()}</AvatarFallback>
-      </Avatar>
-      <div className="flex-1 overflow-hidden">
-        <div className="flex items-center justify-between">
-          <p className="truncate font-medium">{title}</p>
+      <UserAvatar
+        src={avatar}
+        name={title}
+        size="conversation"
+        group={chat.type === "group"}
+      />
+      <div className="flex-1 min-w-0 overflow-hidden">
+        <div className="flex items-center justify-between gap-2">
+          <p className={cn("truncate", hasUnread ? "font-bold text-foreground" : "font-medium")}>
+            {title}
+          </p>
           {lastMessage && (
-            <p className="shrink-0 text-xs text-muted-foreground">
+            <p
+              className={cn(
+                "shrink-0 text-xs",
+                hasUnread
+                  ? "font-medium text-emerald-600 dark:text-emerald-400"
+                  : "text-muted-foreground",
+              )}
+            >
               {lastMessage.createdAt
                 ? formatDistanceToNow(new Date(lastMessage.createdAt), {
                     addSuffix: true,
@@ -94,11 +117,27 @@ export function ChatItem({ chat }: ChatItemProps) {
             </p>
           )}
         </div>
-        {lastMessage && (
-          <p className="truncate text-xs text-muted-foreground">
-            {lastMessage.content}
+        <div className="flex items-center justify-between gap-2 min-h-[20px] mt-0.5">
+          <p
+            className={cn(
+              "truncate text-xs",
+              hasUnread
+                ? "font-semibold text-foreground"
+                : "text-muted-foreground",
+            )}
+          >
+            {lastMessage ? lastMessage.content : "\u00A0"}
           </p>
-        )}
+          {hasUnread && (
+            <span
+              data-testid="unread-badge"
+              aria-label={`${unreadLabel} unread messages`}
+              className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-emerald-600 px-1.5 text-[11px] font-semibold text-white tabular-nums"
+            >
+              {unreadLabel}
+            </span>
+          )}
+        </div>
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -121,16 +160,18 @@ export function ChatItem({ chat }: ChatItemProps) {
             <Trash2 className="mr-2 h-4 w-4" />
             Delete for me
           </DropdownMenuItem>
-          <DropdownMenuItem
-            className="text-destructive focus:text-destructive"
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete(true);
-            }}
-          >
-            <Trash2 className="mr-2 h-4 w-4" />
-            Delete for everyone
-          </DropdownMenuItem>
+          {isAdmin && (
+            <DropdownMenuItem
+              className="text-destructive focus:text-destructive"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete(true);
+              }}
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              Delete for everyone
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </motion.div>

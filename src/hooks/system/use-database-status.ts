@@ -12,7 +12,7 @@ export function useDatabaseStatus() {
       const data = await checkDB();
       setIsConnected(data.status === "ok");
     } catch (error) {
-      console.error("Database connection error:", error);
+      console.warn("Database connection check failed:", error);
       setIsConnected(false);
     } finally {
       setIsChecking(false);

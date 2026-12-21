@@ -1,18 +1,25 @@
 "use server";
 
-import { db } from "@/prisma";
+import { config } from "@/config";
 import { createHealthResponse } from "@/types/response-types";
 import { handleActionError } from "@/lib/utils/utils";
 
 export async function checkDB() {
   try {
-    await db.$queryRaw`SELECT 1`;
-
-    const userCount = await db.user.count();
+    const res = await fetch(`${config.chatApiUrl}/api/v1/health`, {
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      throw new Error(`Backend health returned ${res.status}`);
+    }
+    const body = (await res.json()) as { database?: string };
+    if (body.database !== "connected") {
+      throw new Error("Backend database is not connected");
+    }
 
     return createHealthResponse(
       "ok",
-      `Database connection is healthy. ${userCount} users in system.`,
+      "Backend API and Neon PostgreSQL connection are healthy.",
     );
   } catch (error) {
     const errorMessage = handleActionError(error, "Database connection failed");
@@ -24,22 +31,16 @@ export async function checkDB() {
 
 export async function checkEnvironment() {
   try {
-    const requiredEnvVars = ["DATABASE_URL", "NEXTAUTH_SECRET", "NEXTAUTH_URL"];
-
-    const missingVars = requiredEnvVars.filter(
-      (varName) => !process.env[varName],
-    );
-
-    if (missingVars.length > 0) {
+    if (!config.chatApiUrl) {
       return createHealthResponse(
         "error",
-        `Missing environment variables: ${missingVars.join(", ")}`,
+        "Missing NEXT_PUBLIC_CHAT_API_URL configuration",
       );
     }
 
     return createHealthResponse(
       "ok",
-      "All required environment variables are configured",
+      "All required frontend environment variables are configured",
     );
   } catch (error) {
     const errorMessage = handleActionError(error, "Environment check failed");
@@ -79,9 +80,10 @@ export async function checkSystemHealth() {
       details: results,
     };
   } catch (error) {
-    const errorMessage = handleActionError(error, "System health check failed");
-    console.error("System health check failed:", errorMessage);
-
-    return createHealthResponse("error", errorMessage);
+    console.error("System health check failed:", error);
+    return {
+      status: "error",
+      message: "System health check failed",
+    };
   }
 }

@@ -147,32 +147,96 @@ interface FilePreviewProps {
   className?: string;
 }
 
+function formatBytes(rawSize: string): string {
+  const bytes = Number(rawSize);
+  if (!Number.isFinite(bytes) || bytes <= 0) return "";
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${bytes} B`;
+}
+
 function FilePreview({ file, className }: FilePreviewProps) {
-  const isImage = file.type.startsWith("image/");
+  const [open, setOpen] = useState(false);
+  const isImage = file.type === "image" || file.type.startsWith("image/");
+  const isVideo = file.type === "video" || file.type.startsWith("video/");
   const FileIcon = getFileIcon(file.type);
+  const downloadUrl = file.url.replace(/\?preview=1$/, "");
+  const sizeLabel = formatBytes(file.size);
 
   return (
-    <div className={cn("rounded-md overflow-hidden p-2", className)}>
+    <div className={cn("rounded-md overflow-hidden p-2 max-w-xs", className)}>
       {isImage ? (
-        <Image
-          src={file.url}
-          alt={file.name}
-          width={300}
-          height={200}
-          className="w-full h-auto rounded object-cover"
-        />
+        <div className="space-y-1">
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={file.url}
+                alt={file.name}
+                className="max-h-60 w-auto rounded object-cover cursor-pointer"
+              />
+            </DialogTrigger>
+            <DialogContent className="max-w-3xl">
+              <DialogHeader>
+                <DialogTitle>{file.name}</DialogTitle>
+              </DialogHeader>
+              <div className="flex justify-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={file.url}
+                  alt={file.name}
+                  className="max-h-[75vh] w-auto rounded object-contain"
+                />
+              </div>
+            </DialogContent>
+          </Dialog>
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span className="truncate max-w-[160px]">{file.name}</span>
+            <a
+              href={downloadUrl}
+              download={file.name}
+              className="underline ml-2 shrink-0"
+            >
+              Download
+            </a>
+          </div>
+        </div>
+      ) : isVideo ? (
+        <div className="space-y-1">
+          <video
+            src={downloadUrl}
+            controls
+            preload="metadata"
+            className="max-h-60 w-full rounded bg-black"
+          />
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span className="truncate max-w-[160px]">
+              {file.name}
+              {sizeLabel ? ` · ${sizeLabel}` : ""}
+            </span>
+            <a
+              href={downloadUrl}
+              download={file.name}
+              className="underline ml-2 shrink-0"
+            >
+              Download
+            </a>
+          </div>
+        </div>
       ) : (
-        <div className="flex items-center gap-2 p-2">
-          <FileIcon className="h-6 w-6" />
-          <div className="flex-1 truncate">
+        <div className="flex items-center gap-2 p-1">
+          <FileIcon className="h-6 w-6 shrink-0" />
+          <div className="flex-1 min-w-0">
             <p className="text-sm font-medium truncate">{file.name}</p>
-            <p className="text-xs text-muted-foreground">{file.type}</p>
+            <p className="text-xs text-muted-foreground">
+              {file.type.toUpperCase()}
+              {sizeLabel ? ` · ${sizeLabel}` : ""}
+            </p>
           </div>
           <a
-            href={file.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xs underline text-muted-foreground"
+            href={downloadUrl}
+            download={file.name}
+            className="text-xs underline text-primary shrink-0 ml-2"
           >
             Download
           </a>

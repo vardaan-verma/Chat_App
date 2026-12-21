@@ -12,8 +12,8 @@ import { MagicCard } from "../magicui/magic-card";
 interface CardWrapperProps {
   children?: React.ReactNode;
   headerLabel: string;
-  backButtonLabel: string;
-  backButtonHref: string;
+  backButtonLabel?: string;
+  backButtonHref?: string;
   showSocial?: boolean;
 }
 
@@ -22,12 +22,11 @@ export const CardWrapper = ({
   headerLabel,
   backButtonHref,
   backButtonLabel,
-  showSocial,
+  showSocial = false,
 }: CardWrapperProps) => {
   return (
     <Card className="w-96 shadow-md">
       <MagicCard>
-
         <CardHeader>
           <CardTitle>
             <Header label={headerLabel} />
@@ -39,9 +38,11 @@ export const CardWrapper = ({
           {showSocial && <Social />}
         </CardContent>
 
-        <CardFooter>
-          <BackButton label={backButtonLabel} href={backButtonHref} />
-        </CardFooter>
+        {backButtonHref && backButtonLabel && (
+          <CardFooter>
+            <BackButton label={backButtonLabel} href={backButtonHref} />
+          </CardFooter>
+        )}
       </MagicCard>
     </Card>
   );

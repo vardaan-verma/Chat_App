@@ -3,15 +3,29 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { queryKeys } from "@/lib/config";
-import { MessagesPageData } from "@/types";
-import { deleteMessageAction } from "@/actions/chat";
+import { ChatType, MessageType, MessagesPageData } from "@/types";
+import { deleteMessage } from "@/services/message/message-operations";
 
 export function useDeleteMessageMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: deleteMessageAction,
+    mutationFn: async ({
+      message,
+      forEveryone,
+    }: {
+      message: MessageType;
+      forEveryone: boolean;
+      token?: string;
+    }) => {
+      return deleteMessage({
+        chatId: message.chatId,
+        messageId: message._id,
+        forEveryone,
+      });
+    },
     onMutate: async (variable) => {
       const { message } = variable;
       const chatId = message.chatId;
@@ -23,6 +37,9 @@ export function useDeleteMessageMutation() {
       const previousMessages = queryClient.getQueryData(
         queryKeys.messages.infinite(chatId, 20),
       );
+      const previousChats = queryClient.getQueryData(
+        queryKeys.chats.infinite(20),
+      );
 
       queryClient.setQueryData<InfiniteData<MessagesPageData>>(
         queryKeys.messages.infinite(chatId, 20),
@@ -31,22 +48,58 @@ export function useDeleteMessageMutation() {
 
           const newPages = old.pages.map((page: MessagesPageData) => ({
             ...page,
-            messages: page.messages.filter(
-              (message) => message._id !== messageId,
-            ),
+            messages: page.messages.filter((m) => m._id !== messageId),
           }));
           return { ...old, pages: newPages };
         },
       );
-      return { previousMessages };
+
+      queryClient.setQueryData<InfiniteData<{ chats: ChatType[] }>>(
+        queryKeys.chats.infinite(20),
+        (old) => {
+          if (!old) return old;
+          return {
+            ...old,
+            pages: old.pages.map((page) => ({
+              ...page,
+              chats: page.chats.map((c) =>
+                c._id === chatId && c.lastMessage?._id === messageId
+                  ? { ...c, lastMessage: null }
+                  : c,
+              ),
+            })),
+          };
+        },
+      );
+
+      return { previousMessages, previousChats };
+    },
+    onSuccess: (_data, variable) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.chats.infinite(20),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.messages.infinite(variable.message.chatId, 20),
+      });
     },
     onError: (error, variable, context) => {
-      console.error("Error deleting message:", error);
-      if (!context) return;
-      queryClient.setQueryData(
-        queryKeys.messages.infinite(variable.message.chatId, 20),
-        context.previousMessages,
-      );
+      const msg =
+        error && typeof error === "object" && "message" in error
+          ? String((error as { message: unknown }).message)
+          : "Failed to delete message.";
+      toast.error(msg);
+      if (context?.previousMessages) {
+        queryClient.setQueryData(
+          queryKeys.messages.infinite(variable.message.chatId, 20),
+          context.previousMessages,
+        );
+      }
+      if (context?.previousChats) {
+        queryClient.setQueryData(
+          queryKeys.chats.infinite(20),
+          context.previousChats,
+        );
+      }
     },
   });
 }

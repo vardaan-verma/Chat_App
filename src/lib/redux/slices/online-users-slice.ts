@@ -13,16 +13,22 @@ const onlineUsersSlice = createSlice({
   initialState,
   reducers: {
     setOnlineUserIds: (state, action: PayloadAction<string[]>) => {
-      state.onlineUserIds = action.payload;
+      state.onlineUserIds = Array.isArray(action.payload) ? action.payload : [];
       state.lastUpdated = Date.now();
     },
     addOnlineUser: (state, action: PayloadAction<string>) => {
+      if (!Array.isArray(state.onlineUserIds)) {
+        state.onlineUserIds = [];
+      }
       if (!state.onlineUserIds.includes(action.payload)) {
         state.onlineUserIds.push(action.payload);
         state.lastUpdated = Date.now();
       }
     },
     removeOnlineUser: (state, action: PayloadAction<string>) => {
+      if (!Array.isArray(state.onlineUserIds)) {
+        state.onlineUserIds = [];
+      }
       state.onlineUserIds = state.onlineUserIds.filter(
         (userId) => userId !== action.payload
       );

@@ -4,44 +4,29 @@ import {
   useAppDispatch,
   useAppSelector,
   useOnlineStatusSync,
-  useConnectionRecovery,
 } from "@/hooks";
-import { TERMINATE_SOCKET } from "@/lib/redux/chatSocketActions";
-import { ConnectionState } from "@/types";
+import {
+  INITIALIZE_SOCKET,
+  TERMINATE_SOCKET,
+} from "@/lib/redux/chatSocketActions";
 import { useEffect, useRef } from "react";
 
 export function SocketLayout({ children }: { children: React.ReactNode }) {
   const dispatch = useAppDispatch();
   const token = useAppSelector((state) => state.user.token);
-  const connectionState = useAppSelector(
-    (state) => state.connection.connectionState,
-  );
   const hasInitialized = useRef(false);
 
-  const { forceReconnection } = useOnlineStatusSync();
-  useConnectionRecovery();
+  useOnlineStatusSync();
 
   useEffect(() => {
-    if (
-      token &&
-      !hasInitialized.current &&
-      connectionState === ConnectionState.DISCONNECTED
-    ) {
-      forceReconnection();
-    }
-    if (!token) {
+    if (token && !hasInitialized.current) {
+      hasInitialized.current = true;
+      dispatch({ type: INITIALIZE_SOCKET, payload: { token } });
+    } else if (!token && hasInitialized.current) {
       hasInitialized.current = false;
+      dispatch({ type: TERMINATE_SOCKET });
     }
-  }, [token, connectionState, forceReconnection]);
-
-  useEffect(() => {
-    return () => {
-      if (hasInitialized.current && !token) {
-        dispatch({ type: TERMINATE_SOCKET });
-        hasInitialized.current = false;
-      }
-    };
-  }, [dispatch, token]);
+  }, [token, dispatch]);
 
   return <>{children}</>;
 }

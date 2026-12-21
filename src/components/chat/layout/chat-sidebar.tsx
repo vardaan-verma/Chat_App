@@ -1,20 +1,48 @@
 "use client";
 import { motion } from "framer-motion";
-import { Search } from "lucide-react";
-import { AIChatItem, ChatItem, CreateGroupDialog } from "@/components";
-import { Input, ScrollArea, ResizablePanel } from "@/components/ui";
-import { AIModel, ChatType } from "@/types";
+import { MessageSquarePlus, Search, Users } from "lucide-react";
+import { ChatItem } from "@/components";
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+  ResizablePanel,
+  ScrollArea,
+  UserAvatar,
+} from "@/components/ui";
+import { ChatType } from "@/types";
 import { cn } from "@/lib/utils";
-import { useAppSelector, useFetchChatsInfiniteQuery } from "@/hooks";
-import { useCallback, useEffect, useState, useMemo, useRef } from "react";
+import {
+  useAppDispatch,
+  useAppSelector,
+  useFetchChatsInfiniteQuery,
+} from "@/hooks";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import {
+  AdminClientUser,
+  listClients,
+} from "@/services/admin/admin-operations";
+import {
+  createAdminGroupChat,
+  createDirectChat,
+} from "@/services/chat/chat-operations";
+import { setCurrentChat } from "@/lib/redux/slices/current-chat-slice";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/config";
 
-interface ChatSidebarProps {
-  aiModels?: AIModel[];
-}
-
-export function ChatSidebar({ aiModels }: ChatSidebarProps) {
-  const [searchChatQuery, setSearchQuery] = useState<string>("");
+export function ChatSidebar() {
+  const [searchChatQuery, setSearchChatQuery] = useState<string>("");
   const { currentChat } = useAppSelector((state) => state.currentChat);
+  const currentUser = useAppSelector((state) => state.user.user);
+  const dispatch = useAppDispatch();
+  const qc = useQueryClient();
+
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage } =
     useFetchChatsInfiniteQuery();
 
@@ -24,6 +52,11 @@ export function ChatSidebar({ aiModels }: ChatSidebarProps) {
   );
 
   const [filteredChats, setFilteredChats] = useState<ChatType[]>(allChats);
+  const [dialogMode, setDialogMode] = useState<"direct" | "group" | null>(null);
+  const [clients, setClients] = useState<AdminClientUser[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [groupTitle, setGroupTitle] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const bottomTriggerRef = useRef<HTMLDivElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -35,7 +68,6 @@ export function ChatSidebar({ aiModels }: ChatSidebarProps) {
   useEffect(() => {
     const trigger = bottomTriggerRef.current;
     const scrollArea = scrollAreaRef.current;
-
     if (!trigger || !scrollArea) return;
 
     const observer = new IntersectionObserver(
@@ -44,11 +76,7 @@ export function ChatSidebar({ aiModels }: ChatSidebarProps) {
           fetchNextPage();
         }
       },
-      {
-        root: scrollArea,
-        threshold: 0.1,
-        rootMargin: "100px",
-      },
+      { root: scrollArea, threshold: 0.1, rootMargin: "100px" },
     );
 
     observer.observe(trigger);
@@ -64,7 +92,7 @@ export function ChatSidebar({ aiModels }: ChatSidebarProps) {
   const handleChatSearch = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const value = e.target.value.toLowerCase();
-      setSearchQuery(value);
+      setSearchChatQuery(value);
       if (!value.trim()) {
         setFilteredChats(allChats);
       } else {
@@ -81,6 +109,75 @@ export function ChatSidebar({ aiModels }: ChatSidebarProps) {
     [allChats],
   );
 
+  const openAdminDialog = async (mode: "direct" | "group") => {
+    setDialogMode(mode);
+    setSelectedIds([]);
+    setGroupTitle("");
+    try {
+      const res = await listClients();
+      setClients(res.users.filter((u) => u.status === "ACTIVE"));
+    } catch {
+      toast.error("Failed to load active clients.");
+    }
+  };
+
+  const handleStartDirectWithAdmin = async () => {
+    try {
+      setBusy(true);
+      const chat = await createDirectChat();
+      await qc.invalidateQueries({ queryKey: queryKeys.chats.infinite(20) });
+      dispatch(setCurrentChat(chat));
+    } catch {
+      toast.error("Could not open conversation with administrator.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAdminSubmit = async () => {
+    if (selectedIds.length === 0) {
+      toast.error("Select at least one client.");
+      return;
+    }
+    try {
+      setBusy(true);
+      if (dialogMode === "direct") {
+        const chat = await createDirectChat(selectedIds[0]);
+        await qc.invalidateQueries({ queryKey: queryKeys.chats.infinite(20) });
+        dispatch(setCurrentChat(chat));
+      } else if (dialogMode === "group") {
+        if (!groupTitle.trim()) {
+          toast.error("Group name is required.");
+          return;
+        }
+        const chat = await createAdminGroupChat({
+          title: groupTitle.trim(),
+          memberIds: selectedIds,
+        });
+        await qc.invalidateQueries({ queryKey: queryKeys.chats.infinite(20) });
+        dispatch(setCurrentChat(chat));
+      }
+      setDialogMode(null);
+    } catch {
+      toast.error("Failed to create conversation.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleClientSelection = (id: string) => {
+    if (dialogMode === "direct") {
+      setSelectedIds([id]);
+      return;
+    }
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
+  const isAdmin = currentUser?.role === "ADMIN";
+  const hasDirectChat = allChats.some((c) => c.type === "direct");
+
   return (
     <ResizablePanel
       className={cn(
@@ -91,9 +188,8 @@ export function ChatSidebar({ aiModels }: ChatSidebarProps) {
       defaultSize={30}
       maxSize={70}
     >
-      <motion.div>
-        {/* Search Bar */}
-        <div className="p-4">
+      <motion.div className="flex flex-col h-full">
+        <div className="p-4 space-y-2">
           <div className="relative">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
@@ -104,8 +200,41 @@ export function ChatSidebar({ aiModels }: ChatSidebarProps) {
               onChange={handleChatSearch}
             />
           </div>
+          {isAdmin ? (
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                className="flex-1"
+                onClick={() => openAdminDialog("direct")}
+              >
+                <MessageSquarePlus className="h-4 w-4 mr-1" /> Direct Chat
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="flex-1"
+                onClick={() => openAdminDialog("group")}
+              >
+                <Users className="h-4 w-4 mr-1" /> New Group
+              </Button>
+            </div>
+          ) : (
+            !hasDirectChat && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full"
+                onClick={handleStartDirectWithAdmin}
+                disabled={busy}
+              >
+                <MessageSquarePlus className="h-4 w-4 mr-1" /> Message
+                Administrator
+              </Button>
+            )
+          )}
         </div>
-        {/* Chat List */}
+
         <ScrollArea className="flex-1" ref={scrollAreaRef}>
           <div className="px-2">
             <div className="space-y-1">
@@ -114,9 +243,7 @@ export function ChatSidebar({ aiModels }: ChatSidebarProps) {
                   {filteredChats.map((chat) => (
                     <ChatItem key={chat._id} chat={chat} />
                   ))}
-                  {/* Infinite scroll trigger */}
                   <div ref={bottomTriggerRef} className="h-1" />
-                  {/* Loading indicator */}
                   {isFetchingNextPage && (
                     <div className="py-2 text-center text-sm text-muted-foreground">
                       Loading more chats...
@@ -128,24 +255,79 @@ export function ChatSidebar({ aiModels }: ChatSidebarProps) {
                   No chats found
                 </div>
               )}
-              <div className="flex bottom-0 justify-center items-center">
-                <CreateGroupDialog />
-              </div>
-              {/* For Future Ai Models */}
-              {aiModels && aiModels.length > 0 && (
-                <>
-                  <div className="px-2 py-2">
-                    <h3 className="text-sm font-semibold">AI ASSISTANTS</h3>
-                  </div>
-                  {aiModels.map((model) => (
-                    <AIChatItem key={model.id} model={model} />
-                  ))}
-                </>
-              )}
             </div>
           </div>
         </ScrollArea>
       </motion.div>
+
+      <Dialog
+        open={dialogMode !== null}
+        onOpenChange={(open) => !open && setDialogMode(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {dialogMode === "group"
+                ? "Create Group (Admin Only)"
+                : "Start Direct Chat with Client"}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            {dialogMode === "group" && (
+              <div className="space-y-1">
+                <Label htmlFor="group-title">Group Name</Label>
+                <Input
+                  id="group-title"
+                  value={groupTitle}
+                  onChange={(e) => setGroupTitle(e.target.value)}
+                  placeholder="Enter group name"
+                />
+              </div>
+            )}
+            <div className="space-y-2 max-h-60 overflow-y-auto border rounded-md p-2">
+              {clients.length === 0 ? (
+                <p className="text-sm text-muted-foreground p-2">
+                  No active clients available.
+                </p>
+              ) : (
+                clients.map((client) => (
+                  <label
+                    key={client.id}
+                    className="flex items-center gap-2 p-2 rounded hover:bg-accent cursor-pointer"
+                  >
+                    <Checkbox
+                      checked={selectedIds.includes(client.id)}
+                      onCheckedChange={() => toggleClientSelection(client.id)}
+                    />
+                    <UserAvatar
+                      avatarId={client.avatarId}
+                      name={client.displayName || client.userId}
+                      size="sm"
+                    />
+                    <span className="text-sm font-medium">{client.userId}</span>
+                    {client.displayName && (
+                      <span className="text-xs text-muted-foreground">
+                        ({client.displayName})
+                      </span>
+                    )}
+                  </label>
+                ))
+              )}
+            </div>
+            <Button
+              className="w-full"
+              onClick={handleAdminSubmit}
+              disabled={busy}
+            >
+              {busy
+                ? "Creating..."
+                : dialogMode === "group"
+                  ? "Create Group"
+                  : "Open Chat"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </ResizablePanel>
   );
 }

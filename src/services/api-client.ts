@@ -1,5 +1,5 @@
 import axios from "axios";
-import { config } from "@/config";
+import { getChatApiUrl } from "@/config";
 import { ApiResponse } from "@/types";
 
 export interface ApiErrorData {
@@ -10,11 +10,17 @@ export interface ApiErrorData {
 let isConnectionIssue = false;
 
 export const api = axios.create({
-  baseURL: `${config.chatApiUrl}/api/v1`,
+  baseURL: `${getChatApiUrl()}/api/v1`,
   headers: {
     "Content-Type": "application/json",
   },
+  timeout: 20000,
   withCredentials: true,
+});
+
+api.interceptors.request.use((reqConfig) => {
+  reqConfig.baseURL = `${getChatApiUrl()}/api/v1`;
+  return reqConfig;
 });
 
 export const handleApiResponse = <T>(response: { data: ApiResponse<T> }): T => {
@@ -62,14 +68,21 @@ api.interceptors.response.use(
         "No response received from server. Please check your connection.",
       );
     } else if (error.response) {
-      console.error(
+      console.warn(
         "Error response:",
         error.response.status,
         error.response.data,
       );
-      return Promise.reject(error.response.data);
+      const data = error.response.data;
+      if (data && typeof data === "object") {
+        return Promise.reject({
+          ...data,
+          statusCode: error.response.status,
+        });
+      }
+      return Promise.reject(data);
     } else {
-      console.error("Error message:", error.message);
+      console.warn("Error message:", error.message);
       return Promise.reject(error);
     }
   },

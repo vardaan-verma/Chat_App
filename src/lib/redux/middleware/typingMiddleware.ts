@@ -8,6 +8,8 @@ import { ChatEventEnum } from "@/lib/socket-event";
 import { INITIALIZE_SOCKET } from "@/lib/redux/chatSocketActions";
 import { TypingUser } from "@/types";
 
+const attachedTypingSockets = new WeakSet<object>();
+
 export const typingMiddleware: Middleware = (store) => (next) => (action) => {
   if (typeof action !== "object" || !action || !("type" in action)) {
     return next(action);
@@ -15,7 +17,9 @@ export const typingMiddleware: Middleware = (store) => (next) => (action) => {
 
   if (action.type === INITIALIZE_SOCKET) {
     const socket = getSocket();
-    if (socket) {
+    if (socket && !attachedTypingSockets.has(socket)) {
+      attachedTypingSockets.add(socket);
+
       socket.on(
         ChatEventEnum.TYPING_EVENT,
         (data: { userId: string; chatId: string }) => {
@@ -46,7 +50,6 @@ export const typingMiddleware: Middleware = (store) => (next) => (action) => {
       socket.on(
         ChatEventEnum.STOP_TYPING_EVENT,
         (data: { userId: string; chatId: string }) => {
-          console.log("User stop typing event:", data);
           store.dispatch(removeTypingUser(data));
         },
       );

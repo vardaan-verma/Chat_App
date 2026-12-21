@@ -1,24 +1,32 @@
 "use client";
+import { useState } from "react";
 import { motion } from "framer-motion";
-import { X, Settings, Users, Bell, Shield, Trash2 } from "lucide-react";
+import { UserMinus, UserPlus, Users, X } from "lucide-react";
+import { toast } from "sonner";
 import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
+  Badge,
   Button,
+  Input,
+  Label,
   ScrollArea,
   Separator,
-  Switch,
+  UserAvatar,
 } from "@/components/ui";
 import { ChatType, ParticipantsType } from "@/types";
-import {
-  useDeleteDirectChatMutation,
-  useDeleteGroupChatMutation,
-  useAppDispatch,
-  useAppSelector,
-} from "@/hooks";
-import { useRouter } from "next/navigation";
+import { useAppDispatch, useAppSelector } from "@/hooks";
 import { setCurrentChat } from "@/lib/redux/slices/current-chat-slice";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/config";
+import {
+  addAdminGroupMembers,
+  removeAdminGroupMember,
+  updateAdminGroupChat,
+} from "@/services/chat/chat-operations";
+import {
+  AdminClientUser,
+  listClients,
+} from "@/services/admin/admin-operations";
+import { useI18n } from "@/context/I18nProvider";
 
 interface ChatDetailsProps {
   onClose: () => void;
@@ -27,38 +35,104 @@ interface ChatDetailsProps {
   currentUserId?: string;
 }
 
-export function ChatDetails({ onClose, isAdmin, chat }: ChatDetailsProps) {
-  const { mutate: handleDeleteDirectChat } = useDeleteDirectChatMutation();
-  const { mutate: handleDeleteGroupChat } = useDeleteGroupChatMutation();
+export function ChatDetails({ onClose, chat }: ChatDetailsProps) {
   const dispatch = useAppDispatch();
-  const router = useRouter();
-  const currentChat = useAppSelector((state) => state.currentChat.currentChat);
+  const qc = useQueryClient();
+  const user = useAppSelector((state) => state.user.user);
+  const { t } = useI18n();
+
+  const isGlobalAdmin = user?.role === "ADMIN";
+  const isGroupChat = chat?.type === "group";
+
+  const [title, setTitle] = useState(chat?.name || "");
+  const [description, setDescription] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [showAdd, setShowAdd] = useState(false);
+  const [availableClients, setAvailableClients] = useState<AdminClientUser[]>(
+    [],
+  );
 
   if (!chat) return null;
-  const isGroupChat = chat.type === "group";
 
-  const onDelete = (forEveryone: boolean) => {
-    if (chat.type === "direct") {
-      handleDeleteDirectChat({ chatId: chat._id, forEveryone });
-    } else if (chat.type === "group") {
-      handleDeleteGroupChat({ chatId: chat._id });
+  const refreshChatState = async (updated?: ChatType) => {
+    await qc.invalidateQueries({ queryKey: queryKeys.chats.infinite(20) });
+    if (updated) {
+      dispatch(setCurrentChat(updated));
     }
-    if (chat._id === currentChat?._id) {
-      dispatch(setCurrentChat(null));
-      router.push(`/chats`);
+  };
+
+  const handleSaveGroup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) {
+      toast.error("Group name is required.");
+      return;
+    }
+    try {
+      setSaving(true);
+      const updated = await updateAdminGroupChat(chat._id, {
+        title: title.trim(),
+        description: description.trim() || undefined,
+      });
+      await refreshChatState(updated);
+      toast.success("Group updated.");
+    } catch {
+      toast.error("Failed to update group.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openAddMembers = async () => {
+    setShowAdd((prev) => !prev);
+    try {
+      const res = await listClients();
+      const existingIds = new Set(chat.participants.map((p) => p.userId));
+      setAvailableClients(
+        res.users.filter((u) => u.status === "ACTIVE" && !existingIds.has(u.id)),
+      );
+    } catch {
+      toast.error("Failed to load clients.");
+    }
+  };
+
+  const handleAddMember = async (clientId: string) => {
+    try {
+      const updated = await addAdminGroupMembers(chat._id, [clientId]);
+      setAvailableClients((prev) => prev.filter((c) => c.id !== clientId));
+      await refreshChatState(updated);
+      toast.success("Member added to group.");
+    } catch {
+      toast.error("Failed to add member.");
+    }
+  };
+
+  const handleRemoveMember = async (memberId: string, label: string) => {
+    const confirmed = window.confirm(
+      `Remove "${label}" from this group? They will immediately lose access to group history and attachments.`,
+    );
+    if (!confirmed) return;
+    try {
+      await removeAdminGroupMember(chat._id, memberId);
+      const nextParticipants = chat.participants.filter(
+        (p) => p.userId !== memberId,
+      );
+      await refreshChatState({ ...chat, participants: nextParticipants });
+      toast.success("Member removed.");
+    } catch {
+      toast.error("Failed to remove member.");
     }
   };
 
   return (
     <motion.div
-      className="w-80 border-l bg-background"
+      className="w-full md:w-80 border-l bg-background shrink-0"
       initial={{ x: 80, opacity: 0 }}
       animate={{ x: 0, opacity: 1 }}
       exit={{ x: 80, opacity: 0 }}
       transition={{ duration: 0.2 }}
     >
       <div className="flex h-16 items-center justify-between border-b px-4">
-        <h3 className="font-semibold">Chat Details</h3>
+        <h3 className="font-semibold">{t.chats.chatDetails}</h3>
         <Button
           variant="ghost"
           size="icon"
@@ -69,131 +143,166 @@ export function ChatDetails({ onClose, isAdmin, chat }: ChatDetailsProps) {
         </Button>
       </div>
 
-      <ScrollArea className="h-[calc(100vh-4rem)]">
-        <div className="px-4 py-6">
-          {/* Chat Info */}
-          <div className="flex flex-col items-center mb-6">
-            <Avatar className="h-20 w-20 mb-3">
-              <AvatarImage src={chat.avatarUrl} alt={chat.name} />
-              <AvatarFallback>
-                {chat.name.substring(0, 2).toUpperCase()}
-              </AvatarFallback>
-            </Avatar>
-            <h2 className="text-xl font-bold">{chat.name}</h2>
+      <ScrollArea className="h-[calc(100dvh-8rem)]">
+        <div className="px-4 py-6 space-y-6">
+          <div className="flex flex-col items-center">
+            {(() => {
+              const directOther = !isGroupChat
+                ? chat.participants.find((p) => p.userId !== user?.id) ||
+                  chat.participants[0]
+                : undefined;
+              return (
+                <UserAvatar
+                  src={directOther?.avatarUrl || chat.avatarUrl}
+                  name={chat.name}
+                  size="xl"
+                  group={isGroupChat}
+                  className="mb-3"
+                />
+              );
+            })()}
+            <h2 className="text-lg font-bold text-center">{chat.name}</h2>
             <p className="text-sm text-muted-foreground">
               {isGroupChat
-                ? `${chat.participants.length} members`
-                : "Direct Message"}
+                ? `${chat.participants.length} ${t.chats.membersCount}`
+                : t.chats.directMessage}
             </p>
           </div>
 
-          <Separator className="my-4" />
-
-          {/* Participants */}
-          <div className="mb-6">
-            <h3 className="flex items-center text-sm font-medium mb-3">
-              <Users className="h-4 w-4 mr-2" />
-              Participants
-            </h3>
-            <div className="space-y-3">
-              {chat.participants.map((participant: ParticipantsType) => (
-                <div
-                  key={participant.userId}
-                  className="flex items-center justify-between"
-                >
-                  <div className="flex items-center">
-                    <Avatar className="h-8 w-8 mr-2">
-                      <AvatarImage
-                        src={participant.avatarUrl}
-                        alt={participant.name || "User"}
-                      />
-                      <AvatarFallback>
-                        {(participant.name || "U")
-                          .substring(0, 1)
-                          .toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <p className="text-sm font-medium">
-                        {participant.name || "User"}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {participant.userId === chat.admin ? "Admin" : "Member"}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <Separator className="my-4" />
-
-          {/* Settings */}
-          <div className="mb-6">
-            <h3 className="flex items-center text-sm font-medium mb-3">
-              <Settings className="h-4 w-4 mr-2" />
-              Settings
-            </h3>
-
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center">
-                  <Bell className="h-4 w-4 mr-2" />
-                  <span className="text-sm">Notifications</span>
-                </div>
-                <Switch />
-              </div>
-
-              {isGroupChat && (
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center">
-                    <Shield className="h-4 w-4 mr-2" />
-                    <span className="text-sm">Privacy</span>
-                  </div>
-                  <Switch disabled={!isAdmin} />
-                </div>
-              )}
-            </div>
-          </div>
-
-          <Separator className="my-4" />
-
-          {/* Danger Zone */}
-
-          <h3 className="flex items-center text-sm font-medium text-destructive mb-3">
-            Danger Zone
-          </h3>
-
-          {isGroupChat ? (
-            <Button
-              variant="destructive"
-              className="w-full hover:bg-red-600 hover:transform hover:scale-105 transition-transform"
-              onClick={() => chat && onDelete(isAdmin)}
-            >
-              <Trash2 className="h-4 w-4 mr-2" />
-              {isAdmin ? "Delete for everyone" : "Leave chat"}
-            </Button>
-          ) : (
+          {isGroupChat && isGlobalAdmin && (
             <>
-              <Button
-                variant="destructive"
-                className="w-full mb-2 hover:bg-red-600 hover:transform hover:scale-105 transition-transform"
-                onClick={() => onDelete(false)}
-              >
-                <Trash2 className="h-4 w-4 mr-2" />
-                Delete Chat for me
-              </Button>
-              <Button
-                variant="destructive"
-                className="w-full mt-2 hover:bg-red-600 hover:transform hover:scale-105 transition-transform"
-                onClick={() => onDelete(true)}
-              >
-                <Trash2 className="h-4 w-4 mr-2" />
-                Delete Chat for everyone
-              </Button>
+              <Separator />
+              <form onSubmit={handleSaveGroup} className="space-y-3">
+                <h4 className="text-sm font-medium">{t.chats.renameGroup}</h4>
+                <div className="space-y-1">
+                  <Label htmlFor="edit-group-name">{t.chats.groupName}</Label>
+                  <Input
+                    id="edit-group-name"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    disabled={saving}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="edit-group-desc">{t.chats.groupDesc}</Label>
+                  <Input
+                    id="edit-group-desc"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    disabled={saving}
+                  />
+                </div>
+                <Button size="sm" type="submit" disabled={saving}>
+                  {t.chats.saveGroup}
+                </Button>
+              </form>
             </>
           )}
+
+          <Separator />
+
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="flex items-center text-sm font-medium">
+                <Users className="h-4 w-4 mr-2" />
+                {t.chats.participants}
+              </h3>
+              {isGroupChat && isGlobalAdmin && (
+                <Button size="sm" variant="outline" onClick={openAddMembers}>
+                  <UserPlus className="h-3.5 w-3.5 mr-1" />
+                  {t.chats.addMembers}
+                </Button>
+              )}
+            </div>
+
+            {showAdd && isGroupChat && isGlobalAdmin && (
+              <div className="mb-4 rounded-md border p-2 space-y-1 max-h-40 overflow-y-auto">
+                {availableClients.length === 0 ? (
+                  <p className="text-xs text-muted-foreground p-1">
+                    {t.chats.noActiveClients}
+                  </p>
+                ) : (
+                  availableClients.map((client) => (
+                    <div
+                      key={client.id}
+                      className="flex items-center justify-between text-xs py-1 px-1 hover:bg-muted rounded"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <UserAvatar
+                          avatarId={client.avatarId}
+                          name={client.displayName || client.userId}
+                          size="sm"
+                        />
+                        <span className="truncate">
+                          {client.displayName || client.userId}
+                        </span>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 px-2"
+                        onClick={() => handleAddMember(client.id)}
+                      >
+                        +
+                      </Button>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            <div className="space-y-3">
+              {chat.participants.map((participant: ParticipantsType) => {
+                const isSelf = participant.userId === user?.id;
+                const isMemberAdmin = participant.role === "admin";
+                return (
+                  <div
+                    key={participant.userId}
+                    className="flex items-center justify-between gap-2"
+                  >
+                    <div className="flex items-center min-w-0">
+                      <UserAvatar
+                        src={participant.avatarUrl}
+                        name={participant.name || "User"}
+                        role={participant.role === "admin" ? "ADMIN" : "CLIENT"}
+                        size="member"
+                        className="mr-2.5"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium truncate">
+                          {participant.name || "User"}
+                        </p>
+                        {isMemberAdmin && (
+                          <Badge variant="outline" className="text-[10px]">
+                            Admin
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                    {isGroupChat &&
+                      isGlobalAdmin &&
+                      !isSelf &&
+                      !isMemberAdmin && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive h-7 px-2"
+                          onClick={() =>
+                            handleRemoveMember(
+                              participant.userId,
+                              participant.name || "Member",
+                            )
+                          }
+                          aria-label={t.chats.removeMember}
+                        >
+                          <UserMinus className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </ScrollArea>
     </motion.div>

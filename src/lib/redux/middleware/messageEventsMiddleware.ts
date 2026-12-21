@@ -1,18 +1,29 @@
 import type { Middleware } from "@reduxjs/toolkit";
-import { INITIALIZE_SOCKET } from "@/lib/redux/chatSocketActions";
 import {
-  ConnectionState,
+  INITIALIZE_SOCKET,
+  TERMINATE_SOCKET,
+} from "@/lib/redux/chatSocketActions";
+import {
   MessageType,
   ChatType,
   MessagesPageData,
+  StatusEnum,
 } from "@/types/ChatType";
 import { getSocket } from "@/features/socket/connection";
 import { ChatEventEnum } from "@/lib/socket-event";
 import { InfiniteData } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/config";
-import { setConnectionState } from "../slices/connection-slice";
 import { setCurrentChat } from "../slices/current-chat-slice";
 import { queryClient } from "@/lib/redux/middleware";
+import {
+  BackendConversation,
+  BackendMessage,
+  mapConversation,
+  mapMessage,
+} from "@/services/chat/mappers";
+
+const attachedMessageSockets = new WeakSet<object>();
+const countedUnreadMessageIds = new Set<string>();
 
 export const messageEventsMiddleware: Middleware =
   (store) => (next) => (action) => {
@@ -20,13 +31,36 @@ export const messageEventsMiddleware: Middleware =
       return next(action);
     }
 
+    if (action.type === TERMINATE_SOCKET) {
+      countedUnreadMessageIds.clear();
+      return next(action);
+    }
+
     if (action.type === INITIALIZE_SOCKET) {
       const socket = getSocket();
-      if (socket) {
+      if (socket && !attachedMessageSockets.has(socket)) {
+        attachedMessageSockets.add(socket);
+
         socket.on(
           ChatEventEnum.MESSAGE_RECEIVED_EVENT,
-          (message: MessageType) => {
+          (rawMessage: MessageType | BackendMessage) => {
+            const message: MessageType =
+              "_id" in rawMessage ? rawMessage : mapMessage(rawMessage);
+            const currentUserId = store.getState().user.user?.id;
+
+            if (
+              currentUserId &&
+              message.sender.userId !== currentUserId &&
+              socket.connected
+            ) {
+              socket.emit(ChatEventEnum.MESSAGE_DELIVERED_EVENT, {
+                chatId: message.chatId,
+                messageId: message._id,
+              });
+            }
+
             if (queryClient) {
+              let alreadyKnownInCache = false;
               queryClient.setQueryData<InfiniteData<MessagesPageData>>(
                 queryKeys.messages.infinite(message.chatId, 20),
                 (old) => {
@@ -39,6 +73,7 @@ export const messageEventsMiddleware: Middleware =
                   );
 
                   if (realMessageExists) {
+                    alreadyKnownInCache = true;
                     return old;
                   }
 
@@ -46,15 +81,20 @@ export const messageEventsMiddleware: Middleware =
                   const newPages = old.pages.map((page) => ({
                     ...page,
                     messages: page.messages.map((msg) => {
-                      if (
+                      const matchedByClientId =
+                        Boolean(message.clientMessageId) &&
+                        msg.clientMessageId === message.clientMessageId;
+                      const matchedByContentFallback =
                         msg._id.startsWith("temp-") &&
+                        !msg.clientMessageId &&
                         msg.content === message.content &&
                         msg.sender.userId === message.sender.userId &&
                         Math.abs(
                           new Date(msg.createdAt).getTime() -
                             new Date(message.createdAt).getTime(),
-                        ) < 10000
-                      ) {
+                        ) < 15000;
+
+                      if (matchedByClientId || matchedByContentFallback) {
                         hasOptimisticMessage = true;
                         return message;
                       }
@@ -76,28 +116,174 @@ export const messageEventsMiddleware: Middleware =
                   }
                 },
               );
+
+              const isIncomingUnread =
+                Boolean(currentUserId) &&
+                message.sender.userId !== currentUserId &&
+                !message.readBy.some((r) => r.userId === currentUserId) &&
+                !alreadyKnownInCache &&
+                !countedUnreadMessageIds.has(message._id);
+
+              if (isIncomingUnread) {
+                countedUnreadMessageIds.add(message._id);
+              }
+
+              let foundChatInList = false;
               queryClient.setQueryData<InfiniteData<{ chats: ChatType[] }>>(
                 queryKeys.chats.infinite(20),
                 (old) => {
                   if (!old) return old;
-                  const newPages = old.pages.map((page) => ({
+                  let updatedChat: ChatType | null = null;
+                  const strippedPages = old.pages.map((page) => ({
                     ...page,
-                    chats: page.chats.map((chat) => {
+                    chats: page.chats.filter((chat) => {
                       if (chat._id === message.chatId) {
-                        return {
+                        foundChatInList = true;
+                        const alreadyMatchesLast =
+                          chat.lastMessage?._id === message._id;
+                        updatedChat = {
                           ...chat,
                           lastMessage: message,
+                          updatedAt: message.createdAt,
+                          unreadCount:
+                            isIncomingUnread && !alreadyMatchesLast
+                              ? (chat.unreadCount || 0) + 1
+                              : chat.unreadCount || 0,
                         };
+                        return false;
                       }
-                      return chat;
+                      return true;
                     }),
                   }));
-                  return { ...old, pages: newPages };
+
+                  if (!updatedChat) return old;
+                  return {
+                    ...old,
+                    pages: strippedPages.map((page, idx) =>
+                      idx === 0
+                        ? { ...page, chats: [updatedChat!, ...page.chats] }
+                        : page,
+                    ),
+                  };
+                },
+              );
+
+              if (!foundChatInList) {
+                void queryClient.invalidateQueries({
+                  queryKey: queryKeys.chats.all,
+                });
+              }
+            }
+          },
+        );
+
+        socket.on(
+          ChatEventEnum.MESSAGE_DELIVERED_EVENT,
+          (data: { chatId: string; messageId: string }) => {
+            if (!data?.chatId || !data?.messageId || !queryClient) return;
+            queryClient.setQueryData<InfiniteData<MessagesPageData>>(
+              queryKeys.messages.infinite(data.chatId, 20),
+              (old) => {
+                if (!old) return old;
+                return {
+                  ...old,
+                  pages: old.pages.map((page) => ({
+                    ...page,
+                    messages: page.messages.map((msg) => {
+                      if (
+                        msg._id === data.messageId &&
+                        msg.status !== StatusEnum.READ
+                      ) {
+                        return { ...msg, status: StatusEnum.DELIVERED };
+                      }
+                      return msg;
+                    }),
+                  })),
+                };
+              },
+            );
+          },
+        );
+
+        socket.on(
+          ChatEventEnum.MESSAGE_READ_EVENT,
+          (data: {
+            chatId: string;
+            userId: string;
+            messageIds: string[];
+            readAt: string;
+            unreadCount?: number;
+          }) => {
+            if (!data?.chatId || !Array.isArray(data.messageIds) || !queryClient)
+              return;
+            const currentUserId = store.getState().user.user?.id;
+            const idSet = new Set(data.messageIds);
+
+            queryClient.setQueryData<InfiniteData<MessagesPageData>>(
+              queryKeys.messages.infinite(data.chatId, 20),
+              (old) => {
+                if (!old) return old;
+                return {
+                  ...old,
+                  pages: old.pages.map((page) => ({
+                    ...page,
+                    messages: page.messages.map((msg) => {
+                      if (!idSet.has(msg._id)) return msg;
+                      const alreadyRead = msg.readBy.some(
+                        (r) => r.userId === data.userId,
+                      );
+                      const readBy = alreadyRead
+                        ? msg.readBy
+                        : [
+                            ...msg.readBy,
+                            {
+                              userId: data.userId,
+                              readAt: data.readAt as unknown as Date,
+                            },
+                          ];
+                      return {
+                        ...msg,
+                        readBy,
+                        status: StatusEnum.READ,
+                      };
+                    }),
+                  })),
+                };
+              },
+            );
+
+            // Only update the conversation list badge when THIS user read their own messages
+            if (currentUserId && data.userId === currentUserId) {
+              for (const mid of data.messageIds) {
+                countedUnreadMessageIds.add(mid);
+              }
+              queryClient.setQueryData<InfiniteData<{ chats: ChatType[] }>>(
+                queryKeys.chats.infinite(20),
+                (old) => {
+                  if (!old) return old;
+                  return {
+                    ...old,
+                    pages: old.pages.map((page) => ({
+                      ...page,
+                      chats: page.chats.map((chat) => {
+                        if (chat._id !== data.chatId) return chat;
+                        const nextUnread =
+                          typeof data.unreadCount === "number"
+                            ? data.unreadCount
+                            : Math.max(
+                                0,
+                                (chat.unreadCount || 0) - data.messageIds.length,
+                              );
+                        return { ...chat, unreadCount: nextUnread };
+                      }),
+                    })),
+                  };
                 },
               );
             }
           },
         );
+
         socket.on(
           ChatEventEnum.MESSAGE_REACTION_EVENT,
           (newMessage: MessageType) => {
@@ -147,6 +333,7 @@ export const messageEventsMiddleware: Middleware =
             }
           },
         );
+
         socket.on(
           ChatEventEnum.MESSAGE_UNPINNED_EVENT,
           (data: { chatId: string; messageId: string }) => {
@@ -171,6 +358,7 @@ export const messageEventsMiddleware: Middleware =
             }
           },
         );
+
         socket.on(
           ChatEventEnum.MESSAGE_DELETE_EVENT,
           (data: { chatId: string; messageId: string }) => {
@@ -212,9 +400,13 @@ export const messageEventsMiddleware: Middleware =
                   return { ...old, pages: newPages };
                 },
               );
+              void queryClient.invalidateQueries({
+                queryKey: queryKeys.chats.infinite(20),
+              });
             }
           },
         );
+
         socket.on(
           ChatEventEnum.MESSAGE_EDITED_EVENT,
           (message: MessageType) => {
@@ -258,46 +450,74 @@ export const messageEventsMiddleware: Middleware =
             }
           },
         );
-        socket.on(ChatEventEnum.NEW_CHAT_EVENT, (chat: ChatType) => {
-          if (queryClient) {
-            queryClient.setQueryData(queryKeys.chats.detail(chat._id), chat);
-            queryClient.setQueryData<InfiniteData<{ chats: ChatType[] }>>(
-              queryKeys.chats.infinite(20),
-              (old) => {
-                if (!old) return old;
-                const newPages = old.pages.map((page) => ({
-                  ...page,
-                  chats: [chat, ...page.chats],
-                }));
-                return { ...old, pages: newPages };
-              },
-            );
-          }
-        });
-        socket.on(ChatEventEnum.CHAT_UPDATED_EVENT, (chat: ChatType) => {
-          if (queryClient) {
-            queryClient.setQueryData(queryKeys.chats.detail(chat._id), chat);
-            queryClient.setQueryData<InfiniteData<{ chats: ChatType[] }>>(
-              queryKeys.chats.infinite(20),
-              (old) => {
-                if (!old) return old;
-                const newPages = old.pages.map((page) => ({
-                  ...page,
-                  chats: page.chats.map((c) => (c._id === chat._id ? chat : c)),
-                }));
-                return { ...old, pages: newPages };
-              },
-            );
-          }
-        });
-        socket.on(ChatEventEnum.CHAT_DELETED_EVENT, (chat: ChatType) => {
-          if (store.getState().currentChat.currentChat?._id === chat._id) {
+
+        socket.on(
+          ChatEventEnum.NEW_CHAT_EVENT,
+          (rawChat: ChatType | BackendConversation) => {
+            const currentUserId = store.getState().user.user?.id;
+            const chat: ChatType =
+              "_id" in rawChat
+                ? rawChat
+                : mapConversation(rawChat, currentUserId);
+            if (queryClient) {
+              queryClient.setQueryData(queryKeys.chats.detail(chat._id), chat);
+              queryClient.setQueryData<InfiniteData<{ chats: ChatType[] }>>(
+                queryKeys.chats.infinite(20),
+                (old) => {
+                  if (!old) return old;
+                  const alreadyListed = old.pages.some((p) =>
+                    p.chats.some((c) => c._id === chat._id),
+                  );
+                  if (alreadyListed) return old;
+                  const newPages = old.pages.map((page, idx) =>
+                    idx === 0
+                      ? { ...page, chats: [chat, ...page.chats] }
+                      : page,
+                  );
+                  return { ...old, pages: newPages };
+                },
+              );
+            }
+          },
+        );
+
+        socket.on(
+          ChatEventEnum.CHAT_UPDATED_EVENT,
+          (rawChat: ChatType | BackendConversation) => {
+            const currentUserId = store.getState().user.user?.id;
+            const chat: ChatType =
+              "_id" in rawChat
+                ? rawChat
+                : mapConversation(rawChat, currentUserId);
+            if (queryClient) {
+              queryClient.setQueryData(queryKeys.chats.detail(chat._id), chat);
+              queryClient.setQueryData<InfiniteData<{ chats: ChatType[] }>>(
+                queryKeys.chats.infinite(20),
+                (old) => {
+                  if (!old) return old;
+                  const newPages = old.pages.map((page) => ({
+                    ...page,
+                    chats: page.chats.map((c) =>
+                      c._id === chat._id ? chat : c,
+                    ),
+                  }));
+                  return { ...old, pages: newPages };
+                },
+              );
+            }
+          },
+        );
+
+        const removeChatFromCache = (deletedId: string) => {
+          if (store.getState().currentChat.currentChat?._id === deletedId) {
             store.dispatch(setCurrentChat(null));
-            store.dispatch(setConnectionState(ConnectionState.DISCONNECTED));
           }
           if (queryClient) {
             queryClient.removeQueries({
-              queryKey: queryKeys.chats.detail(chat._id),
+              queryKey: queryKeys.chats.detail(deletedId),
+            });
+            queryClient.removeQueries({
+              queryKey: queryKeys.messages.infinite(deletedId, 20),
             });
             queryClient.setQueryData<InfiniteData<{ chats: ChatType[] }>>(
               queryKeys.chats.infinite(20),
@@ -305,14 +525,44 @@ export const messageEventsMiddleware: Middleware =
                 if (!old) return old;
                 const newPages = old.pages.map((page) => ({
                   ...page,
-                  chats: page.chats.filter((c) => c._id !== chat._id),
+                  chats: page.chats.filter((c) => c._id !== deletedId),
                 }));
                 return { ...old, pages: newPages };
               },
             );
           }
+        };
+
+        socket.on(
+          ChatEventEnum.CHAT_DELETED_EVENT,
+          (raw: ChatType | { chatId?: string; _id?: string }) => {
+            const deletedId =
+              (raw as { chatId?: string }).chatId ||
+              (raw as { _id?: string })._id;
+            if (deletedId) {
+              removeChatFromCache(deletedId);
+            }
+          },
+        );
+
+        socket.on(
+          ChatEventEnum.REMOVED_FROM_CHAT,
+          (raw: { chatId?: string; _id?: string }) => {
+            const removedId = raw?.chatId || raw?._id;
+            if (removedId) {
+              removeChatFromCache(removedId);
+            }
+          },
+        );
+
+        socket.on(ChatEventEnum.PAYMENT_UPDATED_EVENT, () => {
+          queryClient?.invalidateQueries({ queryKey: queryKeys.payments.all });
+        });
+
+        socket.on(ChatEventEnum.PAYMENT_QR_UPDATED_EVENT, () => {
+          queryClient?.invalidateQueries({ queryKey: queryKeys.payments.all });
         });
       }
     }
-    next(action);
+    return next(action);
   };

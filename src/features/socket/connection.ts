@@ -1,37 +1,39 @@
 import io from "socket.io-client";
-import { config } from "@/config";
-import type { SocketConfig } from "@/types";
+import { getChatApiUrl } from "@/config";
 
 let socket: SocketIOClient.Socket | null = null;
 
-export function initializeSocket(token: string): SocketIOClient.Socket {
-  if (socket?.connected) {
+export function initializeSocket(_token: string): SocketIOClient.Socket {
+  void _token;
+  const activeFlag = (socket as unknown as { active?: boolean } | null)?.active;
+  if (socket && (socket.connected || activeFlag)) {
     return socket;
   }
 
-  if (!config.chatApiUrl) {
+  if (socket) {
+    socket.removeAllListeners();
+    (socket as unknown as { io?: { removeAllListeners?: () => void } }).io?.removeAllListeners?.();
+    socket.disconnect();
+    socket = null;
+  }
+
+  const apiUrl = getChatApiUrl();
+  if (!apiUrl) {
     console.error("Chat API URL not defined");
     throw new Error("Chat API URL not defined");
   }
 
-  const socketConfig: SocketConfig = {
-    apiUrl: config.chatApiUrl,
-    token,
-    maxReconnectAttempts: 5,
-    reconnectionDelay: 1000,
-    timeout: 20000,
-  };
-
-  socket = io(socketConfig.apiUrl, {
-    auth: { token: socketConfig.token },
+  socket = io(apiUrl, {
+    withCredentials: true,
     transports: ["websocket", "polling"],
-    reconnectionAttempts: socketConfig.maxReconnectAttempts,
-    reconnectionDelay: socketConfig.reconnectionDelay,
-    reconnectionDelayMax: 5000,
-    timeout: socketConfig.timeout,
+    reconnection: true,
+    reconnectionAttempts: Infinity,
+    reconnectionDelay: 1000,
+    reconnectionDelayMax: 15000,
+    randomizationFactor: 0.5,
+    timeout: 20000,
     upgrade: true,
-    forceNew: true,
-  });
+  } as unknown as SocketIOClient.ConnectOpts);
 
   if (!socket) {
     throw new Error("Error configuring socket connection");
@@ -51,6 +53,7 @@ export function setSocket(newSocket: SocketIOClient.Socket | null): void {
 export function disconnectSocket(): void {
   if (socket) {
     socket.removeAllListeners();
+    (socket as unknown as { io?: { removeAllListeners?: () => void } }).io?.removeAllListeners?.();
     socket.disconnect();
     setSocket(null);
   }

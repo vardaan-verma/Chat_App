@@ -37,6 +37,8 @@ export interface DeletedForEntry {
 
 export interface MessageType {
   _id: string;
+  clientMessageId?: string;
+  pendingFiles?: File[];
   sender: MessageUser;
   receivers: MessageUser[];
   chatId: string;

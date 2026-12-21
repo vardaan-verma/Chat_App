@@ -1,110 +1,97 @@
 "use client";
-// import { useForm } from "react-hook-form";
-import { CardWrapper } from "@/components";
-// import { FormError } from "@/components";
-// import {
-//   FormField,
-//   FormItem,
-//   FormLabel,
-//   FormMessage,
-//   Input,
-//   Form,
-//   FormControl,
-//   Button,
-// } from "@/components/ui";
-// import { zodResolver } from "@hookform/resolvers/zod";
-// import { z } from "zod";
-// import { signInSchema } from "@/schemas/signinSchema";
-// import { useState, useTransition } from "react";
-// import { useRouter } from "next/navigation";
-// import { DEFAULT_LOGIN_REDIRECT } from "@/routes";
-// import { signInCredential } from "@/actions/auth";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { CardWrapper, FormError } from "@/components";
+import { Button, Input, Label } from "@/components/ui";
+import { DEFAULT_LOGIN_REDIRECT } from "@/routes";
+import { loginWithUserId } from "@/services/auth/auth-operations";
+import { useI18n } from "@/context/I18nProvider";
 
 const LoginForm = (): React.ReactNode => {
-  // const form = useForm<z.infer<typeof signInSchema>>({
-  //   resolver: zodResolver(signInSchema),
-  //   defaultValues: {
-  //     identifier: "",
-  //     password: "",
-  //   },
-  // });
-  // const [error, setError] = useState<string | undefined>("");
-  // const [isPending, startTransition] = useTransition();
-  // const router = useRouter();
+  const [userId, setUserId] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | undefined>("");
+  const [isPending, startTransition] = useTransition();
+  const router = useRouter();
+  const { lang, setLang, t } = useI18n();
 
-  // const onSubmit = (credentials: z.infer<typeof signInSchema>) => {
-  //   setError("");
-  //   startTransition(async () => {
-  //     const response = await signInCredential(credentials);
-  //     if (!response.success) {
-  //       setError(response.message);
-  //       return;
-  //     } else {
-  //       router.push(DEFAULT_LOGIN_REDIRECT);
-  //     }
-  //   });
-  // };
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+
+    const trimmedUserId = userId.trim();
+    if (!trimmedUserId || !password) {
+      setError(t.auth.missingFields);
+      return;
+    }
+
+    startTransition(async () => {
+      try {
+        const { user } = await loginWithUserId({
+          userId: trimmedUserId,
+          password,
+        });
+
+        router.replace(
+          user.role === "ADMIN" ? "/admin" : DEFAULT_LOGIN_REDIRECT,
+        );
+      } catch (err: unknown) {
+        const message =
+          err && typeof err === "object" && "message" in err
+            ? String((err as { message: unknown }).message)
+            : t.auth.invalidCredentials;
+        setError(message);
+      }
+    });
+  };
 
   return (
-    <CardWrapper
-      backButtonHref="/register"
-      backButtonLabel="Don't have an account?"
-      headerLabel="Welcome Back"
-      showSocial
-    >
-      {/* <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-          <FormField
-            control={form.control}
-            name="identifier"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Email or Username</FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    placeholder="you@example.com or username"
-                    type="text"
-                    disabled={isPending}
-                    autoComplete="username"
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="password"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Password</FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    disabled={isPending}
-                    placeholder="••••••••"
-                    type="password"
-                    autoComplete="current-password"
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormError message={error} />
-          <Button
-            type="submit"
+    <CardWrapper headerLabel={t.auth.signInTitle}>
+      <div className="flex justify-end -mt-2 mb-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => setLang(lang === "en" ? "hi" : "en")}
+        >
+          {lang === "en" ? "हिन्दी" : "English"}
+        </Button>
+      </div>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="userId">{t.auth.userId}</Label>
+          <Input
+            id="userId"
+            value={userId}
+            onChange={(e) => setUserId(e.target.value)}
+            placeholder={t.auth.userIdPlaceholder}
+            type="text"
             disabled={isPending}
-            className="w-full"
-            aria-disabled={isPending}
-          >
-            {isPending ? "Signing in..." : "Sign in"}
-          </Button>
-        </form>
-      </Form>*/}
+            autoComplete="username"
+            required
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="password">{t.auth.password}</Label>
+          <Input
+            id="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="••••••••"
+            type="password"
+            disabled={isPending}
+            autoComplete="current-password"
+            required
+          />
+        </div>
+        <FormError message={error} />
+        <Button type="submit" disabled={isPending} className="w-full">
+          {isPending ? t.auth.signingIn : t.auth.signIn}
+        </Button>
+      </form>
     </CardWrapper>
   );
 };
 
 export { LoginForm };
+export default LoginForm;

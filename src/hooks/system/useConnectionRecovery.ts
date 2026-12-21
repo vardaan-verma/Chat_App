@@ -1,72 +1,29 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useAppSelector } from "@/hooks";
+import { useAppDispatch, useAppSelector } from "@/hooks";
 import { ConnectionRecoveryHookReturn, ConnectionState } from "@/types";
-import { ConnectionRecoveryService } from "@/features/connection-recovery/connectionRecoveryService";
+import { getSocket } from "@/features/socket/connection";
+import { INITIALIZE_SOCKET } from "@/lib/redux/chatSocketActions";
 
 export function useConnectionRecovery(): ConnectionRecoveryHookReturn {
   const connectionState = useAppSelector(
     (state) => state.connection.connectionState,
   );
+  const token = useAppSelector((state) => state.user.token);
+  const dispatch = useAppDispatch();
   const queryClient = useQueryClient();
-  const lastActiveRef = useRef<number>(Date.now());
-  const healthCheckIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   const performConnectionRecovery = useCallback(async () => {
-    await ConnectionRecoveryService.performRecovery(connectionState);
-
-    if (connectionState === ConnectionState.CONNECTED) {
-      queryClient.invalidateQueries();
+    const socket = getSocket();
+    if (socket && !socket.connected) {
+      socket.connect();
+    } else if (!socket && token) {
+      dispatch({ type: INITIALIZE_SOCKET, payload: { token } });
     }
-  }, [connectionState, queryClient]);
-
-  useEffect(() => {
-    if (connectionState === ConnectionState.CONNECTED) {
-      performConnectionRecovery();
-    }
-  }, [connectionState, performConnectionRecovery]);
-
-  useEffect(() => {
-    const handleVisibilityChange = async () => {
-      await ConnectionRecoveryService.handleVisibilityChange(
-        connectionState,
-        lastActiveRef.current,
-      );
-      lastActiveRef.current = Date.now();
-    };
-
-    const handleOnlineChange = async () => {
-      await ConnectionRecoveryService.handleOnlineStatusChange();
-    };
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    window.addEventListener("online", handleOnlineChange);
-
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      window.removeEventListener("online", handleOnlineChange);
-    };
-  }, [connectionState]);
-
-  useEffect(() => {
-    if (healthCheckIntervalRef.current) {
-      clearInterval(healthCheckIntervalRef.current);
-    }
-
-    healthCheckIntervalRef.current = setInterval(async () => {
-      await ConnectionRecoveryService.performPeriodicHealthCheck(
-        connectionState,
-      );
-    }, 30000);
-
-    return () => {
-      if (healthCheckIntervalRef.current) {
-        clearInterval(healthCheckIntervalRef.current);
-      }
-    };
-  }, [connectionState]);
+    await queryClient.invalidateQueries();
+  }, [dispatch, token, queryClient]);
 
   return {
     performConnectionRecovery,

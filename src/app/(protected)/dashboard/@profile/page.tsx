@@ -1,5 +1,3 @@
-import { ProfileGlance } from "@/components";
-
-export default async function ProfilePage() {
-  return <ProfileGlance />;
+export default function ProfilePage() {
+  return null;
 }

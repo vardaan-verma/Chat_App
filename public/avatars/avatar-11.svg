@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <clipPath id="clip-avatar-11">
+      <circle cx="100" cy="100" r="100"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#clip-avatar-11)">
+    <circle cx="100" cy="100" r="100" fill="#D2F1F7"/>
+    
+        <path d="M58,86 C44,98 36,124 44,152 C50,164 60,160 64,146 C66,130 66,104 68,86 Z" fill="#3A2722"/>
+        <circle cx="58" cy="84" r="6" fill="#2A3A54"/>
+      
+    
+        <path d="M40,200 C44,158 66,144 86,141 L114,141 C134,144 156,158 160,200 Z" fill="#28354B"/>
+        <polygon points="86,141 114,141 100,192" fill="#FFFFFF"/>
+        <polygon points="86,141 75,164 90,174" fill="#1C2638"/>
+        <polygon points="114,141 125,164 110,174" fill="#1C2638"/>
+      
+    <rect x="88" y="122" width="24" height="25" rx="10" fill="#E3AF8C"/>
+    <path d="M88,125 Q100,136 112,125 L112,135 Q100,142 88,135 Z" fill="#E3AF8C" opacity="0.65"/>
+    <circle cx="59" cy="95" r="8.5" fill="#F9CEB0"/>
+    <circle cx="141" cy="95" r="8.5" fill="#F9CEB0"/>
+    <circle cx="60" cy="95" r="4" fill="#E3AF8C" opacity="0.5"/>
+    <circle cx="140" cy="95" r="4" fill="#E3AF8C" opacity="0.5"/>
+    <path d="M62,84 C62,56 79,44 100,44 C121,44 138,56 138,84 C138,113 122,131 100,131 C78,131 62,113 62,84 Z" fill="#F9CEB0"/>
+    <ellipse cx="74" cy="102" rx="6.5" ry="3.8" fill="#F29487" opacity="0.4"/>
+    <ellipse cx="126" cy="102" rx="6.5" ry="3.8" fill="#F29487" opacity="0.4"/>
+    <path d="M98,95 Q102,99 98,102" stroke="#E3AF8C" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+    
+    <g>
+      <path d="M73,76 Q82,71 91,75" stroke="#3A2722" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+      <path d="M109,75 Q118,71 127,76" stroke="#3A2722" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+      <circle cx="82" cy="87" r="4.6" fill="#241917"/>
+      <circle cx="118" cy="87" r="4.6" fill="#241917"/>
+      <circle cx="83.6" cy="85.4" r="1.5" fill="#FFFFFF"/>
+      <circle cx="119.6" cy="85.4" r="1.5" fill="#FFFFFF"/>
+      <path d="M76,84 L72,81 M124,84 L128,81" stroke="#2A1D19" stroke-width="2" stroke-linecap="round"/>
+    </g>
+  
+    
+      <circle cx="58" cy="103" r="5" stroke="#F4BE46" stroke-width="2.2" fill="none"/>
+      <circle cx="142" cy="103" r="5" stroke="#F4BE46" stroke-width="2.2" fill="none"/>
+    
+    <path d="M89,110 Q100,118 111,110" stroke="#9B4D3E" stroke-width="3" stroke-linecap="round" fill="none"/>
+    
+        <path d="M56,88 C56,54 76,38 100,38 C124,38 144,54 144,88 C136,68 118,58 102,55 C88,62 70,71 56,88 Z" fill="#3A2722"/>
+        <path d="M63,76 C68,61 79,52 94,49" stroke="#543A33" stroke-width="3.5" stroke-linecap="round" fill="none" opacity="0.5"/>
+      
+    
+  </g>
+</svg>

@@ -5,10 +5,14 @@ import {
   withConnectionCheck,
 } from "../api-client";
 import { ApiResponse, ChatType } from "@/types";
+import {
+  BackendConversation,
+  mapConversation,
+} from "./mappers";
 
-// Fetch all chats
+// Fetch all chats (cookie-authenticated)
 export const fetchChats = async (
-  token: string,
+  _token: string,
   limit?: number,
   page: number = 1,
 ): Promise<{
@@ -28,7 +32,7 @@ export const fetchChats = async (
     return await withConnectionCheck(async () => {
       const response = await api.get<
         ApiResponse<{
-          chats: ChatType[];
+          chats: BackendConversation[];
           pagination: {
             total: number;
             page: number;
@@ -36,14 +40,12 @@ export const fetchChats = async (
             hasMore: boolean;
           };
         }>
-      >(url, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      >(url);
 
       const responseData = handleApiResponse(response);
 
       return {
-        chats: responseData.chats,
+        chats: responseData.chats.map((c) => mapConversation(c)),
         totals: responseData.pagination.total,
         page: responseData.pagination.page,
         limit: responseData.pagination.limit,
@@ -55,23 +57,133 @@ export const fetchChats = async (
   }
 };
 
-// Get chat By id
+// Get chat by id
 export const getChatById = async ({
   chatId,
-  token,
 }: {
   chatId: string;
-  token: string;
+  token?: string;
 }): Promise<ChatType> => {
   try {
     return await withConnectionCheck(async () => {
-      const response = await api.get<ApiResponse<ChatType>>(
+      const response = await api.get<ApiResponse<BackendConversation>>(
         `/chats/chat/${chatId}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
+      );
+      return mapConversation(handleApiResponse(response));
+    });
+  } catch (error) {
+    return handleApiError(error);
+  }
+};
+
+// Open or create direct conversation (ADMIN specifies clientId; CLIENT opens with ADMIN)
+export const createDirectChat = async (clientId?: string): Promise<ChatType> => {
+  try {
+    return await withConnectionCheck(async () => {
+      const response = await api.post<ApiResponse<BackendConversation>>(
+        "/chats/direct",
+        clientId ? { clientId } : {},
+      );
+      return mapConversation(handleApiResponse(response));
+    });
+  } catch (error) {
+    return handleApiError(error);
+  }
+};
+
+// Admin-only group creation
+export const createAdminGroupChat = async (payload: {
+  title: string;
+  description?: string;
+  memberIds: string[];
+}): Promise<ChatType> => {
+  try {
+    return await withConnectionCheck(async () => {
+      const response = await api.post<ApiResponse<BackendConversation>>(
+        "/chats/group",
+        payload,
+      );
+      return mapConversation(handleApiResponse(response));
+    });
+  } catch (error) {
+    return handleApiError(error);
+  }
+};
+
+export const updateAdminGroupChat = async (
+  chatId: string,
+  payload: { title?: string; description?: string },
+): Promise<ChatType> => {
+  try {
+    return await withConnectionCheck(async () => {
+      const response = await api.patch<ApiResponse<BackendConversation>>(
+        `/chats/group/${chatId}`,
+        payload,
+      );
+      return mapConversation(handleApiResponse(response));
+    });
+  } catch (error) {
+    return handleApiError(error);
+  }
+};
+
+export const addAdminGroupMembers = async (
+  chatId: string,
+  memberIds: string[],
+): Promise<ChatType> => {
+  try {
+    return await withConnectionCheck(async () => {
+      const response = await api.post<ApiResponse<BackendConversation>>(
+        `/chats/group/${chatId}/members`,
+        { memberIds },
+      );
+      return mapConversation(handleApiResponse(response));
+    });
+  } catch (error) {
+    return handleApiError(error);
+  }
+};
+
+export const removeAdminGroupMember = async (
+  chatId: string,
+  userId: string,
+): Promise<{ chatId: string; removedUserId: string }> => {
+  try {
+    return await withConnectionCheck(async () => {
+      const response = await api.delete<
+        ApiResponse<{ chatId: string; removedUserId: string }>
+      >(`/chats/group/${chatId}/members/${userId}`);
+      return handleApiResponse(response);
+    });
+  } catch (error) {
+    return handleApiError(error);
+  }
+};
+
+export const deleteChatForMe = async (
+  chatId: string,
+): Promise<{ chatId: string }> => {
+  try {
+    return await withConnectionCheck(async () => {
+      const response = await api.delete<ApiResponse<{ chatId: string }>>(
+        `/chats/${chatId}/me`,
+        { withCredentials: true },
+      );
+      return handleApiResponse(response);
+    });
+  } catch (error) {
+    return handleApiError(error);
+  }
+};
+
+export const deleteChatForEveryone = async (
+  chatId: string,
+): Promise<{ chatId: string }> => {
+  try {
+    return await withConnectionCheck(async () => {
+      const response = await api.delete<ApiResponse<{ chatId: string }>>(
+        `/chats/chat/${chatId}`,
+        { withCredentials: true },
       );
       return handleApiResponse(response);
     });

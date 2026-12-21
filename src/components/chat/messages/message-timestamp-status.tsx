@@ -1,7 +1,13 @@
 "use client";
 import { MessageType, StatusEnum } from "@/types";
 import { formatDistanceToNow } from "date-fns";
-import { AlertCircle, Check, RefreshCw } from "lucide-react";
+import {
+  AlertCircle,
+  Check,
+  CheckCheck,
+  Clock,
+  RefreshCw,
+} from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
@@ -23,6 +29,13 @@ export function MessageTimestampStatus({
 }: MessageTimestampStatusProps) {
   const hasReadReceipts = message.readBy && message.readBy.length > 0;
   const timestamp = message.updatedAt || message.createdAt;
+  const isRead = hasReadReceipts || message.status === StatusEnum.READ;
+  const isDelivered = !isRead && message.status === StatusEnum.DELIVERED;
+  const isSent =
+    !isRead &&
+    !isDelivered &&
+    message.status !== StatusEnum.SENDING &&
+    message.status !== StatusEnum.FAILED;
 
   return (
     <div className="flex items-center gap-1 mt-1">
@@ -37,10 +50,10 @@ export function MessageTimestampStatus({
           : "Just now"}
       </span>
 
-      {/* Status indicators */}
       {message.status === StatusEnum.SENDING && (
-        <span className="text-xs text-muted-foreground ml-1 flex items-center">
-          Sending...
+        <span className="text-xs text-muted-foreground ml-1 flex items-center gap-1">
+          <Clock size={11} />
+          Pending...
         </span>
       )}
 
@@ -50,6 +63,7 @@ export function MessageTimestampStatus({
           Failed
           {onRetry && (
             <button
+              type="button"
               className="ml-1 flex items-center gap-1 text-xs underline hover:text-destructive/80"
               onClick={() => onRetry(message._id)}
             >
@@ -60,13 +74,25 @@ export function MessageTimestampStatus({
         </span>
       )}
 
-      {isOwn && hasReadReceipts && (
+      {isOwn && isSent && (
+        <span title="Sent" className="flex items-center ml-1 text-muted-foreground">
+          <Check size={12} />
+        </span>
+      )}
+
+      {isOwn && isDelivered && (
+        <span title="Delivered" className="flex items-center ml-1 text-muted-foreground">
+          <CheckCheck size={13} />
+        </span>
+      )}
+
+      {isOwn && isRead && (
         <div className="flex items-center ml-1">
           <TooltipProvider>
             <Tooltip>
-              <TooltipTrigger>
+              <TooltipTrigger asChild>
                 <div className="flex items-center">
-                  <Check size={12} className="text-green-500" />
+                  <CheckCheck size={13} className="text-emerald-500" />
                   {message.readBy && message.readBy.length > 1 && (
                     <span className="text-[10px] text-muted-foreground ml-0.5">
                       {message.readBy.length}

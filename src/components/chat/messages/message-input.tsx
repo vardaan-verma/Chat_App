@@ -2,7 +2,8 @@
 import { ConnectionState, ParticipantsType } from "@/types";
 import { motion, AnimatePresence } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Paperclip, Send, X } from "lucide-react";
+import { Paperclip, RotateCcw, Send, WifiOff, X } from "lucide-react";
+import { toast } from "sonner";
 import {
   FileUploader,
   EmojiPicker,
@@ -24,66 +25,203 @@ import {
   Textarea,
 } from "@/components/ui";
 import { EmojiClickData } from "emoji-picker-react";
+import { useI18n } from "@/context/I18nProvider";
 
 export interface MessageInputProps {
   participants: ParticipantsType[];
 }
 
+const MAX_FILE_SIZE_BYTES = 26_214_400; // 25 MiB
+const BLOCKED_EXTENSIONS = new Set([
+  ".exe",
+  ".dll",
+  ".bat",
+  ".cmd",
+  ".msi",
+  ".ps1",
+  ".js",
+  ".vbs",
+  ".jar",
+  ".sh",
+  ".dat",
+  ".html",
+  ".htm",
+  ".svg",
+]);
+
+function generateClientMessageId(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+interface PendingDraftPayload {
+  chatId: string;
+  content: string;
+  attachments: File[];
+  replyToId?: string;
+  clientMessageId: string;
+}
+
+// Module-level draft store so drafts survive chat-switch unmounts (ChatMain key={chat._id})
+const draftsByChat = new Map<string, { text: string; files: File[] }>();
+
 export function MessageInput({ participants }: MessageInputProps) {
-  const [message, setMessage] = useState<string>("");
-  const [attachments, setAttachments] = useState<File[]>([]);
-  const [isAttaching, setIsAttaching] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const { t } = useI18n();
   const { currentChat: chat } = useAppSelector((state) => state.currentChat);
+  const initialDraft = chat?._id ? draftsByChat.get(chat._id) : undefined;
+  const [message, setMessage] = useState<string>(() => initialDraft?.text ?? "");
+  const [attachments, setAttachments] = useState<File[]>(
+    () => initialDraft?.files ?? [],
+  );
+  const [isAttaching, setIsAttaching] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [failedPayload, setFailedPayload] =
+    useState<PendingDraftPayload | null>(null);
+
+  const activeClientMsgIdRef = useRef<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
   const connectionState = useAppSelector(
     (state) => state.connection.connectionState,
   );
-  const disabled = connectionState !== ConnectionState.CONNECTED;
-  const { mutate: handleSendMessage } = useSendMessageMutation();
+  const isSocketConnected = connectionState === ConnectionState.CONNECTED;
+  const { mutateAsync: sendMessageAsync } = useSendMessageMutation();
   const currentUserId = useAppSelector((state) => state.user.user?.id);
   const { replyMessage } = useAppSelector((state) => state.currentChat);
   const dispatch = useAppDispatch();
 
   const { handleLocalUserTyping } = useTypingIndicator({
     chatId: chat?._id || "",
-    currentUserId: currentUserId!,
+    currentUserId: currentUserId || "",
   });
 
   const token = useAppSelector((state) => state.user.token);
+  const prevChatIdRef = useRef<string | undefined>(chat?._id);
+
+  // Sync draft when chat switches without unmount
+  useEffect(() => {
+    const nextChatId = chat?._id;
+    const prevChatId = prevChatIdRef.current;
+
+    if (prevChatId && prevChatId !== nextChatId) {
+      draftsByChat.set(prevChatId, {
+        text: message,
+        files: attachments,
+      });
+    }
+
+    if (nextChatId && prevChatId !== nextChatId) {
+      const saved = draftsByChat.get(nextChatId);
+      setMessage(saved?.text ?? "");
+      setAttachments(saved?.files ?? []);
+      setFailedPayload(null);
+      activeClientMsgIdRef.current = null;
+    }
+
+    prevChatIdRef.current = nextChatId;
+  }, [chat?._id, message, attachments]);
 
   useEffect(() => {
     if (replyMessage && textareaRef.current) {
       textareaRef.current.focus();
-    } else {
-      setMessage("");
     }
   }, [replyMessage]);
+
+  const dispatchSend = useCallback(
+    async (payload: PendingDraftPayload, fromComposer: boolean) => {
+      const controller = new AbortController();
+      abortRef.current = controller;
+      setIsSending(true);
+      setFailedPayload(null);
+      if (payload.attachments.length > 0) {
+        setUploadProgress(0);
+      }
+
+      try {
+        await sendMessageAsync({
+          chatId: payload.chatId,
+          content: payload.content,
+          clientMessageId: payload.clientMessageId,
+          attachments: payload.attachments,
+          replyToId: payload.replyToId,
+          token: token || undefined,
+          signal: controller.signal,
+          onUploadProgress: (pct) => setUploadProgress(pct),
+        });
+
+        // Clear draft ONLY after server acknowledges persistence
+        if (fromComposer) {
+          setMessage("");
+          setAttachments([]);
+          draftsByChat.delete(payload.chatId);
+          dispatch(setReplyMessage(null));
+        }
+        activeClientMsgIdRef.current = null;
+      } catch (err: unknown) {
+        const msg =
+          err && typeof err === "object" && "message" in err
+            ? String((err as { message: unknown }).message)
+            : t.chats.uploadFailed;
+        toast.error(msg);
+        setFailedPayload(payload);
+      } finally {
+        abortRef.current = null;
+        setUploadProgress(null);
+        setIsSending(false);
+      }
+    },
+    [sendMessageAsync, token, dispatch, t.chats.uploadFailed],
+  );
 
   const handleSubmit = useCallback(
     (e: React.FormEvent) => {
       e.preventDefault();
-      if (!chat) return;
-      if (!message.trim() && !attachments.length) return;
-      handleSendMessage({
+      if (!chat || isSending) return;
+      if (!message.trim() && attachments.length === 0) return;
+
+      if (!isSocketConnected) {
+        toast.info(t.chats.reconnectingBanner);
+        return;
+      }
+
+      for (const file of attachments) {
+        if (file.size > MAX_FILE_SIZE_BYTES) {
+          toast.error(`"${file.name}" exceeds the 25 MiB maximum file size.`);
+          return;
+        }
+        const dotIdx = file.name.lastIndexOf(".");
+        const ext = dotIdx >= 0 ? file.name.slice(dotIdx).toLowerCase() : "";
+        if (BLOCKED_EXTENSIONS.has(ext)) {
+          toast.error(`File type "${ext}" is not permitted.`);
+          return;
+        }
+      }
+
+      const clientMessageId =
+        activeClientMsgIdRef.current || generateClientMessageId();
+      activeClientMsgIdRef.current = clientMessageId;
+
+      const payload: PendingDraftPayload = {
         chatId: chat._id,
         content: message,
-        attachments,
+        attachments: [...attachments],
         replyToId: replyMessage?._id,
-        token: token!,
-      });
-      setMessage("");
-      setMessage("");
-      setAttachments([]);
-      dispatch(setReplyMessage(null));
+        clientMessageId,
+      };
+      void dispatchSend(payload, true);
     },
     [
+      chat,
+      isSending,
+      isSocketConnected,
       message,
       attachments,
-      handleSendMessage,
-      dispatch,
-      replyMessage,
-      chat,
-      token,
+      replyMessage?._id,
+      dispatchSend,
+      t.chats.reconnectingBanner,
     ],
   );
 
@@ -108,34 +246,79 @@ export function MessageInput({ participants }: MessageInputProps) {
       const newMessage =
         message.slice(0, start) + emoji.emoji + message.slice(end);
       setMessage(newMessage);
+      if (chat?._id) {
+        draftsByChat.set(chat._id, {
+          text: newMessage,
+          files: attachments,
+        });
+      }
       setTimeout(() => {
         textarea.selectionStart = textarea.selectionEnd =
           start + emoji.emoji.length;
         textarea.focus();
       }, 0);
     },
-    [message],
+    [message, attachments, chat?._id],
   );
 
-  const handleFileSelect = useCallback((files: File[]) => {
-    setAttachments((prev) => [...prev, ...files]);
-    setIsAttaching(false);
-  }, []);
+  const handleFileSelect = useCallback(
+    (files: File[]) => {
+      const nextFiles = [...attachments, ...files];
+      setAttachments(nextFiles);
+      if (chat?._id) {
+        draftsByChat.set(chat._id, {
+          text: message,
+          files: nextFiles,
+        });
+      }
+      setIsAttaching(false);
+    },
+    [attachments, message, chat?._id],
+  );
 
-  const handleCameraCapture = useCallback((file: File) => {
-    setAttachments((prev) => [...prev, file]);
-  }, []);
+  const handleCameraCapture = useCallback(
+    (file: File) => {
+      const nextFiles = [...attachments, file];
+      setAttachments(nextFiles);
+      if (chat?._id) {
+        draftsByChat.set(chat._id, {
+          text: message,
+          files: nextFiles,
+        });
+      }
+    },
+    [attachments, message, chat?._id],
+  );
 
-  const removeAttachment = useCallback((index: number) => {
-    setAttachments((prev) => prev.filter((_, i) => i !== index));
-  }, []);
+  const removeAttachment = useCallback(
+    (index: number) => {
+      const nextFiles = attachments.filter((_, i) => i !== index);
+      setAttachments(nextFiles);
+      if (chat?._id) {
+        draftsByChat.set(chat._id, {
+          text: message,
+          files: nextFiles,
+        });
+      }
+    },
+    [attachments, message, chat?._id],
+  );
 
   const handleMessageChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-      setMessage(e.target.value);
-      handleLocalUserTyping();
+      const val = e.target.value;
+      setMessage(val);
+      if (chat?._id) {
+        draftsByChat.set(chat._id, {
+          text: val,
+          files: attachments,
+        });
+      }
+      if (isSocketConnected) {
+        handleLocalUserTyping();
+      }
     },
-    [handleLocalUserTyping],
+    [handleLocalUserTyping, isSocketConnected, chat?._id, attachments],
   );
 
   const replyToUser = replyMessage
@@ -147,13 +330,15 @@ export function MessageInput({ participants }: MessageInputProps) {
       <div className="mb-4 grid gap-2">
         {attachments.map((file, index) => (
           <SimpleAttachmentPreview
-            key={file.name}
+            key={`${file.name}-${index}`}
             file={file}
             onRemove={() => removeAttachment(index)}
           />
         ))}
       </div>
     ) : null;
+
+  const hasContent = Boolean(message.trim() || attachments.length > 0);
 
   return (
     <div className="bottom-0 border-t p-4">
@@ -184,6 +369,57 @@ export function MessageInput({ participants }: MessageInputProps) {
         )}
         {attachmentPreview}
       </AnimatePresence>
+      {uploadProgress !== null && (
+        <div className="mb-2 flex items-center justify-between gap-3 rounded border bg-muted/40 px-3 py-2 text-xs">
+          <div className="flex-1 space-y-1">
+            <div className="flex justify-between">
+              <span>{t.chats.uploading}</span>
+              <span>{uploadProgress}%</span>
+            </div>
+            <div className="h-1.5 w-full rounded bg-muted overflow-hidden">
+              <div
+                className="h-full bg-primary transition-all"
+                style={{ width: `${uploadProgress}%` }}
+              />
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => abortRef.current?.abort()}
+          >
+            {t.chats.cancel}
+          </Button>
+        </div>
+      )}
+      {failedPayload && (
+        <div className="mb-2 flex items-center justify-between gap-2 rounded border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          <span>{t.chats.uploadFailed}</span>
+          <div className="flex gap-1">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!isSocketConnected || isSending}
+              onClick={() => void dispatchSend(failedPayload, true)}
+            >
+              <RotateCcw className="h-3 w-3 mr-1" /> {t.chats.retry}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setFailedPayload(null);
+                activeClientMsgIdRef.current = null;
+              }}
+            >
+              {t.chats.dismiss}
+            </Button>
+          </div>
+        </div>
+      )}
       <form onSubmit={handleSubmit} className="flex items-end gap-2">
         <Popover open={isAttaching} onOpenChange={setIsAttaching}>
           <PopoverTrigger asChild>
@@ -192,7 +428,8 @@ export function MessageInput({ participants }: MessageInputProps) {
               variant="ghost"
               size="icon"
               className="h-9 w-9"
-              disabled={disabled}
+              disabled={isSending}
+              aria-label="Attach file"
             >
               <Paperclip className="h-5 w-5" />
             </Button>
@@ -209,27 +446,37 @@ export function MessageInput({ participants }: MessageInputProps) {
             onChange={handleMessageChange}
             onKeyDown={handleKeyDown}
             placeholder={
-              disabled
-                ? "Connection lost. Reconnecting..."
+              !isSocketConnected
+                ? t.chats.typeMessageOffline
                 : replyMessage
                   ? "Type your reply..."
-                  : "Type a message..."
+                  : t.chats.typeMessage
             }
             className="min-h-10 resize-none"
             rows={1}
-            disabled={disabled}
           />
         </div>
         <div className="flex items-center gap-1">
-          <EmojiPicker onEmojiSelect={handleEmojiSelect} disabled={disabled} />
-          <CameraCapture onCapture={handleCameraCapture} disabled={disabled} />
+          <EmojiPicker onEmojiSelect={handleEmojiSelect} disabled={isSending} />
+          <CameraCapture onCapture={handleCameraCapture} disabled={isSending} />
           <Button
             type="submit"
             size="icon"
             className="h-9 w-9"
-            disabled={disabled || (!message.trim() && attachments.length === 0)}
+            variant={!isSocketConnected ? "outline" : "default"}
+            disabled={!isSocketConnected || isSending || !hasContent}
+            title={
+              !isSocketConnected
+                ? t.chats.reconnectingBanner
+                : "Send"
+            }
+            aria-label="Send message"
           >
-            <Send className="h-5 w-5" />
+            {!isSocketConnected ? (
+              <WifiOff className="h-4 w-4 text-amber-500" />
+            ) : (
+              <Send className="h-5 w-5" />
+            )}
           </Button>
         </div>
       </form>
