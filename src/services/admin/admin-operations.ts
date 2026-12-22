@@ -83,3 +83,11 @@ export async function deleteClient(id: string): Promise<{ id: string }> {
   );
   return handleApiResponse<{ id: string }>(response);
 }
+
+
+export async function ringClient(id: string): Promise<{ id: string }> {
+  const response = await api.post<ApiResponse<{ id: string }>>(
+    `/admin/users/${id}/ring`,
+  );
+  return handleApiResponse<{ id: string }>(response);
+}

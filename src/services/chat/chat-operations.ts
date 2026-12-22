@@ -191,3 +191,13 @@ export const deleteChatForEveryone = async (
     return handleApiError(error);
   }
 };
+
+
+export async function ringConversation(
+  chatId: string,
+): Promise<{ chatId: string; count: number }> {
+  const response = await api.post<
+    ApiResponse<{ chatId: string; count: number }>
+  >(`/chats/${chatId}/ring`);
+  return handleApiResponse<{ chatId: string; count: number }>(response);
+}

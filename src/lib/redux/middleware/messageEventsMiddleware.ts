@@ -566,6 +566,17 @@ export const messageEventsMiddleware: Middleware =
         });
 
         socket.on(
+          ChatEventEnum.ADMIN_RING_EVENT,
+          (payload: { title?: string; body?: string; fromName?: string }) => {
+            if (typeof window !== "undefined") {
+              window.dispatchEvent(
+                new CustomEvent("insuretalk:ring", { detail: payload }),
+              );
+            }
+          },
+        );
+
+        socket.on(
           ChatEventEnum.USER_AVATAR_UPDATED_EVENT,
           (payload: {
             userId?: string;

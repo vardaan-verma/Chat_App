@@ -14,6 +14,7 @@ import {
   listClients,
   reactivateClient,
   resetClientPassword,
+  ringClient,
   suspendClient,
   updateClientAvatar,
 } from "@/services/admin/admin-operations";
@@ -42,6 +43,7 @@ import {
 } from "@/components/ui";
 import { AdminPaymentManager } from "@/components/payments/AdminPaymentManager";
 import {
+  BellRing,
   Check,
   Copy,
   IndianRupee,
@@ -113,6 +115,19 @@ export default function AdminUsersPage() {
       void loadClients(searchQuery);
     }
   }, [user, router, loadClients, searchQuery]);
+
+  const handleRing = async (client: AdminClientUser) => {
+    try {
+      await ringClient(client.id);
+      toast.success(`Ringing ${client.displayName || client.userId}...`);
+    } catch (err: unknown) {
+      const msg =
+        err && typeof err === "object" && "message" in err
+          ? String((err as { message: unknown }).message)
+          : "Failed to ring client.";
+      toast.error(msg);
+    }
+  };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -504,12 +519,22 @@ export default function AdminUsersPage() {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {client.status === "ACTIVE" && (
-                      <Button
-                        size="sm"
-                        onClick={() => handleOpenChat(client)}
-                      >
-                        <MessageSquare className="h-4 w-4 mr-1" /> Chat
-                      </Button>
+                      <>
+                        <Button
+                          size="sm"
+                          onClick={() => handleOpenChat(client)}
+                        >
+                          <MessageSquare className="h-4 w-4 mr-1" /> Chat
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="border-amber-500/50 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
+                          onClick={() => handleRing(client)}
+                        >
+                          <BellRing className="h-4 w-4 mr-1" /> Ring
+                        </Button>
+                      </>
                     )}
                     <Button
                       size="sm"
