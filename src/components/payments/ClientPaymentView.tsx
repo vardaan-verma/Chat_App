@@ -257,7 +257,14 @@ export function ClientPaymentView() {
                     >
                       <a
                         href={(() => {
-                          const raw = activeQr.upiLink!;
+                          let raw = activeQr.upiLink!.trim();
+                          if (
+                            /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z0-9.\-]{2,64}$/.test(
+                              raw,
+                            )
+                          ) {
+                            raw = `upi://pay?pa=${raw}&pn=InsureTalk&cu=INR`;
+                          }
                           if (
                             /^upi:\/\/pay/i.test(raw) &&
                             !/[?&]am=/i.test(raw) &&
@@ -265,7 +272,8 @@ export function ClientPaymentView() {
                             Number(activeRequest.amountInr) > 0
                           ) {
                             const sep = raw.includes("?") ? "&" : "?";
-                            return `${raw}${sep}am=${encodeURIComponent(activeRequest.amountInr)}&cu=INR`;
+                            const cu = /[?&]cu=/i.test(raw) ? "" : "&cu=INR";
+                            return `${raw}${sep}am=${encodeURIComponent(activeRequest.amountInr)}${cu}`;
                           }
                           return raw;
                         })()}

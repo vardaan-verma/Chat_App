@@ -476,10 +476,10 @@ export function AdminPaymentManager() {
               />
             </div>
             <div className="md:col-span-3 space-y-1.5">
-              <Label htmlFor="qr-upi-link">UPI Link (optional)</Label>
+              <Label htmlFor="qr-upi-link">UPI ID (optional)</Label>
               <Input
                 id="qr-upi-link"
-                placeholder="upi://pay?pa=... or name@upi"
+                placeholder="e.g. business@okicici"
                 value={qrUpiLink}
                 onChange={(e) => setQrUpiLink(e.target.value)}
                 disabled={uploadingQr}
@@ -596,7 +596,7 @@ export function AdminPaymentManager() {
                           <Input
                             value={editingUpiValue}
                             onChange={(e) => setEditingUpiValue(e.target.value)}
-                            placeholder="upi://pay?pa=... or name@upi"
+                            placeholder="e.g. business@okicici"
                             className="h-8 text-xs"
                             disabled={busy}
                           />
@@ -646,7 +646,7 @@ export function AdminPaymentManager() {
                                 {qr.upiLink}
                               </>
                             ) : (
-                              "No UPI link attached"
+                              "No UPI ID attached"
                             )}
                           </span>
                           <button
@@ -657,7 +657,7 @@ export function AdminPaymentManager() {
                               setEditingUpiValue(qr.upiLink ?? "");
                             }}
                           >
-                            {qr.upiLink ? "Edit" : "Add Link"}
+                            {qr.upiLink ? "Edit" : "Add UPI ID"}
                           </button>
                         </div>
                       )}
