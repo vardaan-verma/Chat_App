@@ -24,6 +24,7 @@ import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
+  ExternalLink,
   IndianRupee,
   MessageSquare,
   QrCode,
@@ -225,7 +226,7 @@ export function ClientPaymentView() {
                     {!qrLoadError ? (
                       <img
                         src={resolveQrImageUrl(activeQr.id, activeQr.updatedAt)}
-                        alt={activeQr.label}
+                        alt="Payment QR Code"
                         className="w-full h-full object-contain"
                         data-testid="active-qr-image"
                         onError={() => setQrLoadError(true)}
@@ -247,17 +248,36 @@ export function ClientPaymentView() {
                       </div>
                     )}
                   </div>
-                  <div className="text-center space-y-1">
-                    <p
-                      className="font-semibold text-sm"
-                      data-testid="active-qr-label"
+                  {activeQr.upiLink ? (
+                    <Button
+                      asChild
+                      size="lg"
+                      className="w-full max-w-[280px] rounded-full font-semibold shadow-sm"
+                      data-testid="pay-now-upi-btn"
                     >
-                      {activeQr.label}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      Updated {formatDateTime(activeQr.updatedAt)}
-                    </p>
-                  </div>
+                      <a
+                        href={(() => {
+                          const raw = activeQr.upiLink!;
+                          if (
+                            /^upi:\/\/pay/i.test(raw) &&
+                            !/[?&]am=/i.test(raw) &&
+                            activeRequest?.status === "PENDING" &&
+                            Number(activeRequest.amountInr) > 0
+                          ) {
+                            const sep = raw.includes("?") ? "&" : "?";
+                            return `${raw}${sep}am=${encodeURIComponent(activeRequest.amountInr)}&cu=INR`;
+                          }
+                          return raw;
+                        })()}
+                      >
+                        <ExternalLink className="h-4 w-4 mr-2" />
+                        Pay Now
+                      </a>
+                    </Button>
+                  ) : null}
+                  <p className="text-xs text-muted-foreground text-center">
+                    Updated {formatDateTime(activeQr.updatedAt)}
+                  </p>
                 </div>
               ) : (
                 <div

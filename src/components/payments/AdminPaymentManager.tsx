@@ -22,6 +22,7 @@ import {
   PaymentRecord,
   PaymentStatus,
   resolveQrImageUrl,
+  updateAdminQrUpiLink,
   uploadAdminQrCode,
 } from "@/services/payment/payment-operations";
 import {
@@ -118,8 +119,13 @@ export function AdminPaymentManager() {
   // QR Upload State
   const [qrFile, setQrFile] = useState<File | null>(null);
   const [qrLabel, setQrLabel] = useState("");
+  const [qrUpiLink, setQrUpiLink] = useState("");
   const [activateOnUpload, setActivateOnUpload] = useState(true);
   const [uploadingQr, setUploadingQr] = useState(false);
+
+  // Edit UPI Link State
+  const [editingUpiQrId, setEditingUpiQrId] = useState<string | null>(null);
+  const [editingUpiValue, setEditingUpiValue] = useState("");
 
   // QR Action / Preview Dialogs
   const [previewQr, setPreviewQr] = useState<PaymentQRCode | null>(null);
@@ -255,11 +261,13 @@ export function AdminPaymentManager() {
       await uploadAdminQrCode({
         file: qrFile,
         label: qrLabel.trim(),
+        upiLink: qrUpiLink.trim() || undefined,
         activate: activateOnUpload,
       });
       toast.success("Payment QR code uploaded.");
       setQrFile(null);
       setQrLabel("");
+      setQrUpiLink("");
       if (fileInputRef.current) fileInputRef.current.value = "";
       await invalidatePaymentQueries();
     } catch (err) {
@@ -457,7 +465,7 @@ export function AdminPaymentManager() {
             onSubmit={handleUploadQr}
             className="grid grid-cols-1 md:grid-cols-12 gap-3 rounded-lg border bg-muted/20 p-4 items-end"
           >
-            <div className="md:col-span-4 space-y-1.5">
+            <div className="md:col-span-3 space-y-1.5">
               <Label htmlFor="qr-label">QR Label *</Label>
               <Input
                 id="qr-label"
@@ -467,8 +475,18 @@ export function AdminPaymentManager() {
                 disabled={uploadingQr}
               />
             </div>
-            <div className="md:col-span-4 space-y-1.5">
-              <Label htmlFor="qr-file">QR Image (PNG/JPEG/WEBP, max 5 MiB) *</Label>
+            <div className="md:col-span-3 space-y-1.5">
+              <Label htmlFor="qr-upi-link">UPI Link (optional)</Label>
+              <Input
+                id="qr-upi-link"
+                placeholder="upi://pay?pa=... or name@upi"
+                value={qrUpiLink}
+                onChange={(e) => setQrUpiLink(e.target.value)}
+                disabled={uploadingQr}
+              />
+            </div>
+            <div className="md:col-span-3 space-y-1.5">
+              <Label htmlFor="qr-file">QR Image (max 5 MiB) *</Label>
               <Input
                 ref={fileInputRef}
                 id="qr-file"
@@ -478,7 +496,7 @@ export function AdminPaymentManager() {
                 disabled={uploadingQr}
               />
             </div>
-            <div className="md:col-span-2 flex items-center gap-2 pb-2">
+            <div className="md:col-span-1 flex items-center gap-1.5 pb-2">
               <input
                 id="qr-activate-now"
                 type="checkbox"
@@ -488,7 +506,7 @@ export function AdminPaymentManager() {
                 className="h-4 w-4 rounded border-input accent-primary"
               />
               <Label htmlFor="qr-activate-now" className="text-xs cursor-pointer">
-                Set active
+                Active
               </Label>
             </div>
             <div className="md:col-span-2">
@@ -572,6 +590,77 @@ export function AdminPaymentManager() {
                           ? ` • ${qr.referencedCount} linked payment(s)`
                           : ""}
                       </p>
+
+                      {editingUpiQrId === qr.id ? (
+                        <div className="flex items-center gap-1.5">
+                          <Input
+                            value={editingUpiValue}
+                            onChange={(e) => setEditingUpiValue(e.target.value)}
+                            placeholder="upi://pay?pa=... or name@upi"
+                            className="h-8 text-xs"
+                            disabled={busy}
+                          />
+                          <Button
+                            size="sm"
+                            type="button"
+                            disabled={busy}
+                            onClick={async () => {
+                              try {
+                                setQrBusyId(qr.id);
+                                await updateAdminQrUpiLink(
+                                  qr.id,
+                                  editingUpiValue.trim() || null,
+                                );
+                                toast.success("UPI link updated.");
+                                setEditingUpiQrId(null);
+                                await invalidatePaymentQueries();
+                              } catch (err) {
+                                toast.error(
+                                  extractErrorMessage(
+                                    err,
+                                    "Failed to update UPI link.",
+                                  ),
+                                );
+                              } finally {
+                                setQrBusyId(null);
+                              }
+                            }}
+                          >
+                            Save
+                          </Button>
+                          <Button
+                            size="sm"
+                            type="button"
+                            variant="ghost"
+                            onClick={() => setEditingUpiQrId(null)}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-between gap-2 rounded-md border bg-muted/30 px-2.5 py-1.5 text-[11px]">
+                          <span className="truncate text-muted-foreground">
+                            {qr.upiLink ? (
+                              <>
+                                <strong className="text-foreground">UPI:</strong>{" "}
+                                {qr.upiLink}
+                              </>
+                            ) : (
+                              "No UPI link attached"
+                            )}
+                          </span>
+                          <button
+                            type="button"
+                            className="text-primary font-medium hover:underline shrink-0"
+                            onClick={() => {
+                              setEditingUpiQrId(qr.id);
+                              setEditingUpiValue(qr.upiLink ?? "");
+                            }}
+                          >
+                            {qr.upiLink ? "Edit" : "Add Link"}
+                          </button>
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap gap-1.5 pt-1">

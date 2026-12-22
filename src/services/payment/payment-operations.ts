@@ -7,6 +7,7 @@ export type PaymentStatus = "PENDING" | "PAID" | "CANCELLED";
 export interface PaymentQRCode {
   id: string;
   label: string;
+  upiLink?: string | null;
   mimeType: string;
   sizeBytes: number;
   isActive: boolean;
@@ -119,17 +120,32 @@ export async function listAdminQrCodes(): Promise<{ qrCodes: PaymentQRCode[] }> 
 export async function uploadAdminQrCode(payload: {
   file: File;
   label: string;
+  upiLink?: string;
   activate?: boolean;
 }): Promise<{ qrCode: PaymentQRCode }> {
   const form = new FormData();
   form.append("qrImage", payload.file);
   form.append("label", payload.label);
+  if (payload.upiLink && payload.upiLink.trim()) {
+    form.append("upiLink", payload.upiLink.trim());
+  }
   form.append("activate", payload.activate ? "true" : "false");
 
   const response = await api.post<ApiResponse<{ qrCode: PaymentQRCode }>>(
     "/admin/payments/qr",
     form,
     { headers: { "Content-Type": "multipart/form-data" } },
+  );
+  return handleApiResponse(response);
+}
+
+export async function updateAdminQrUpiLink(
+  qrId: string,
+  upiLink: string | null,
+): Promise<{ qrCode: PaymentQRCode }> {
+  const response = await api.patch<ApiResponse<{ qrCode: PaymentQRCode }>>(
+    `/admin/payments/qr/${qrId}/upi-link`,
+    { upiLink: upiLink?.trim() || null },
   );
   return handleApiResponse(response);
 }
