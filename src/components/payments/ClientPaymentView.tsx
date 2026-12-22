@@ -144,11 +144,15 @@ export function ClientPaymentView() {
                 <MetallicPaymentCard
                   status="PENDING"
                   amountLabel={formatInr(activeRequest.amountInr)}
-                  headerSubtitle={activeRequest.qrLabel || "Assigned Premium"}
+                  headerSubtitle="Assigned Premium"
                   statusLabel="Pending"
                   assignedDate={formatDateTime(activeRequest.createdAt)}
                   datePaid="Not yet paid"
-                  infoText="Scan the QR code with any UPI app, then message your administrator to confirm."
+                  infoText={
+                    activeRequest.remarks
+                      ? `Remarks: ${activeRequest.remarks}`
+                      : "Scan the QR code or tap Pay Now, then message your administrator to confirm."
+                  }
                   footer={
                     <Link href="/chats" className="block w-full">
                       <Button

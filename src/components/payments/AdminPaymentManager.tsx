@@ -139,6 +139,7 @@ export function AdminPaymentManager() {
   const [clientFilter, setClientFilter] = useState("");
   const [selectedClientId, setSelectedClientId] = useState("");
   const [amountInput, setAmountInput] = useState("");
+  const [remarksInput, setRemarksInput] = useState("");
   const [assigningPayment, setAssigningPayment] = useState(false);
 
   // Payment List Filter / Pagination State
@@ -356,6 +357,7 @@ export function AdminPaymentManager() {
       const res = await assignClientPayment({
         clientId: selectedClient.id,
         amount: amountInput.trim(),
+        remarks: remarksInput.trim() || undefined,
       });
       toast.success(
         res.replacedPaymentId
@@ -363,6 +365,7 @@ export function AdminPaymentManager() {
           : `Assigned ${formatInr(res.payment.amountInr)} to ${selectedClient.userId}.`,
       );
       setAmountInput("");
+      setRemarksInput("");
       await invalidatePaymentQueries();
     } catch (err) {
       toast.error(extractErrorMessage(err, "Failed to assign payment."));
@@ -834,6 +837,20 @@ export function AdminPaymentManager() {
                   </p>
                 </div>
 
+                <div className="space-y-2">
+                  <Label htmlFor="assign-remarks">
+                    3. Remarks (optional)
+                  </Label>
+                  <Input
+                    id="assign-remarks"
+                    maxLength={500}
+                    placeholder="e.g. Policy renewal #12345"
+                    value={remarksInput}
+                    onChange={(e) => setRemarksInput(e.target.value)}
+                    disabled={assigningPayment}
+                  />
+                </div>
+
                 <div className="rounded-lg border bg-muted/20 p-3.5 space-y-2">
                   <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                     Review Summary
@@ -855,6 +872,11 @@ export function AdminPaymentManager() {
                           {formatInr(amountInput.trim())}
                         </span>
                       </p>
+                      {remarksInput.trim() && (
+                        <p className="text-xs text-muted-foreground">
+                          Remarks: {remarksInput.trim()}
+                        </p>
+                      )}
                       <p className="text-xs text-muted-foreground">
                         Any existing pending payment for this client will be
                         archived as Cancelled in history.
@@ -1029,6 +1051,11 @@ export function AdminPaymentManager() {
                         </td>
                         <td className="px-4 py-3 text-xs">
                           <div>{p.qrLabel ?? "—"}</div>
+                          {p.remarks && (
+                            <div className="text-muted-foreground mt-0.5 max-w-[220px] truncate" title={p.remarks}>
+                              Note: {p.remarks}
+                            </div>
+                          )}
                           {p.status === "CANCELLED" && p.approvedAt && (
                             <div className="text-destructive">
                               Corrected after approval

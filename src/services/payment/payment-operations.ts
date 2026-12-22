@@ -26,6 +26,7 @@ export interface PaymentRecord {
   clientDisplayName: string;
   clientAvatarId: string | null;
   amountInr: string;
+  remarks?: string | null;
   status: PaymentStatus;
   qrCodeId: string | null;
   qrLabel: string | null;
@@ -191,6 +192,7 @@ export async function deleteAdminQrCode(qrId: string): Promise<{ id: string }> {
 export async function assignClientPayment(payload: {
   clientId: string;
   amount: string;
+  remarks?: string;
 }): Promise<{ payment: PaymentRecord; replacedPaymentId: string | null }> {
   const response = await api.post<
     ApiResponse<{ payment: PaymentRecord; replacedPaymentId: string | null }>
