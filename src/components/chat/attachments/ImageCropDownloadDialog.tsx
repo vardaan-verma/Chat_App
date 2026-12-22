@@ -41,7 +41,6 @@ export function ImageCropDownloadDialog({
     bottom: 0.92,
   });
   const [downloading, setDownloading] = useState(false);
-  const [imgAspect, setImgAspect] = useState<number>(1);
   const boxRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const activeHandle = useRef<HandleType>(null);
@@ -172,14 +171,13 @@ export function ImageCropDownloadDialog({
           </DialogTitle>
         </DialogHeader>
 
-        <div className="flex flex-col items-center gap-3">
+        <div className="flex flex-col items-center justify-center gap-3">
           <div
             ref={boxRef}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-            style={{ aspectRatio: String(imgAspect) }}
-            className="relative max-h-[60vh] w-full max-w-full select-none overflow-hidden rounded-lg bg-black touch-none"
+            className="relative inline-block w-fit max-w-full select-none overflow-hidden rounded-lg bg-black touch-none"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -187,13 +185,7 @@ export function ImageCropDownloadDialog({
               src={imageUrl}
               crossOrigin="use-credentials"
               alt={fileName}
-              onLoad={(e) => {
-                const el = e.currentTarget;
-                if (el.naturalWidth && el.naturalHeight) {
-                  setImgAspect(el.naturalWidth / el.naturalHeight);
-                }
-              }}
-              className="h-full w-full object-contain pointer-events-none"
+              className="block max-h-[60vh] max-w-full w-auto h-auto pointer-events-none"
             />
 
             {/* Dimmed outside + movable crop window */}
