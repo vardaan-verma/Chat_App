@@ -2,6 +2,8 @@
 
 import { useState, useCallback } from "react";
 import {
+  Crop,
+  Download,
   File as FileIcon,
   FileText,
   Film,
@@ -9,6 +11,7 @@ import {
   Music,
   X,
 } from "lucide-react";
+import { ImageCropDownloadDialog } from "./ImageCropDownloadDialog";
 
 import Image from "next/image";
 import { cn } from "@/lib/utils";
@@ -157,6 +160,7 @@ function formatBytes(rawSize: string): string {
 
 function FilePreview({ file, className }: FilePreviewProps) {
   const [open, setOpen] = useState(false);
+  const [cropOpen, setCropOpen] = useState(false);
   const isImage = file.type === "image" || file.type.startsWith("image/");
   const isVideo = file.type === "video" || file.type.startsWith("video/");
   const FileIcon = getFileIcon(file.type);
@@ -178,7 +182,29 @@ function FilePreview({ file, className }: FilePreviewProps) {
             </DialogTrigger>
             <DialogContent className="max-w-3xl">
               <DialogHeader>
-                <DialogTitle>{file.name}</DialogTitle>
+                <DialogTitle className="flex items-center justify-between pr-6">
+                  <span className="truncate">{file.name}</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setOpen(false);
+                        setCropOpen(true);
+                      }}
+                    >
+                      <Crop className="h-3.5 w-3.5 mr-1" />
+                      Crop
+                    </Button>
+                    <Button asChild size="sm">
+                      <a href={downloadUrl} download={file.name}>
+                        <Download className="h-3.5 w-3.5 mr-1" />
+                        Download
+                      </a>
+                    </Button>
+                  </div>
+                </DialogTitle>
               </DialogHeader>
               <div className="flex justify-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -190,16 +216,33 @@ function FilePreview({ file, className }: FilePreviewProps) {
               </div>
             </DialogContent>
           </Dialog>
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span className="truncate max-w-[160px]">{file.name}</span>
-            <a
-              href={downloadUrl}
-              download={file.name}
-              className="underline ml-2 shrink-0"
-            >
-              Download
-            </a>
+          <div className="flex items-center justify-between text-xs text-muted-foreground gap-2">
+            <span className="truncate max-w-[130px]">{file.name}</span>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setCropOpen(true)}
+                className="inline-flex items-center gap-1 underline hover:text-foreground"
+              >
+                <Crop className="h-3 w-3" />
+                Crop
+              </button>
+              <a
+                href={downloadUrl}
+                download={file.name}
+                className="inline-flex items-center gap-1 underline hover:text-foreground"
+              >
+                <Download className="h-3 w-3" />
+                Download
+              </a>
+            </div>
           </div>
+          <ImageCropDownloadDialog
+            open={cropOpen}
+            onOpenChange={setCropOpen}
+            imageUrl={file.url}
+            fileName={file.name}
+          />
         </div>
       ) : isVideo ? (
         <div className="space-y-1">
