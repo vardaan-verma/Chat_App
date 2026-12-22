@@ -3,19 +3,24 @@ import "./globals.css";
 import { ThemeProvider } from "@/components";
 import { I18nProvider } from "@/context/I18nProvider";
 import { PwaRegister } from "@/components/PwaRegister";
-import { Inter } from "next/font/google";
+import { Inter, Poppins } from "next/font/google";
 import { Toaster } from "sonner";
 
 const inter = Inter({ subsets: ["latin"] });
+const poppins = Poppins({
+  subsets: ["latin"],
+  weight: ["800"],
+  variable: "--font-poppins",
+});
 
 export const metadata: Metadata = {
   applicationName: "InsureTalk",
   title: "InsureTalk",
-  description: "Private communication platform",
+  description: "Private insurance communication & payment coordination platform",
   manifest: "/manifest.webmanifest",
   openGraph: {
     title: "InsureTalk",
-    description: "Private communication platform",
+    description: "Private insurance communication & payment coordination platform",
     type: "website",
   },
   appleWebApp: {
@@ -28,7 +33,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0f172a",
+  themeColor: "#1E3F73",
 };
 
 export default function RootLayout({
@@ -37,7 +42,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="overflow-x-hidden" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`overflow-x-hidden ${poppins.variable}`}
+      suppressHydrationWarning
+    >
       <body className={`${inter.className} antialiased`}>
         <ThemeProvider
           attribute="class"

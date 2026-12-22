@@ -46,155 +46,200 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-
-  --shadow-2xs: var(--shadow-2xs);
-  --shadow-xs: var(--shadow-xs);
-  --shadow-sm: var(--shadow-sm);
-  --shadow: var(--shadow);
-  --shadow-md: var(--shadow-md);
-  --shadow-lg: var(--shadow-lg);
-  --shadow-xl: var(--shadow-xl);
-  --shadow-2xl: var(--shadow-2xl);
 }
+
 @layer base {
   *,
   ::after,
   ::before,
   ::backdrop,
   ::file-selector-button {
-    border-color: var(--color-gray-200, currentColor);
-  }
-}
-
-@layer utilities {
-  body {
-    font-family: Arial, Helvetica, sans-serif;
+    border-color: var(--border);
   }
 }
 
 @layer base {
   :root {
-    --background: oklch(0.98 0 0);
-    --foreground: oklch(0.24 0 0);
-    --card: oklch(0.99 0 0);
-    --card-foreground: oklch(0.24 0 0);
-    --popover: oklch(0.99 0 0);
-    --popover-foreground: oklch(0.24 0 0);
-    --primary: oklch(0.43 0.04 41.99);
-    --primary-foreground: oklch(1 0 0);
-    --secondary: oklch(0.92 0.07 74.37);
-    --secondary-foreground: oklch(0.35 0.07 40.83);
-    --muted: oklch(0.95 0 0);
-    --muted-foreground: oklch(0.5 0 0);
-    --accent: oklch(0.93 0 0);
-    --accent-foreground: oklch(0.24 0 0);
-    --destructive: oklch(0.63 0.19 33.34);
-    --destructive-foreground: oklch(1 0 0);
-    --border: oklch(0.88 0 0);
-    --input: oklch(0.88 0 0);
-    --ring: oklch(0.43 0.04 41.99);
-    --chart-1: oklch(0.43 0.04 41.99);
-    --chart-2: oklch(0.92 0.07 74.37);
-    --chart-3: oklch(0.93 0 0);
-    --chart-4: oklch(0.94 0.05 75.5);
-    --chart-5: oklch(0.43 0.04 41.67);
-    --sidebar: oklch(0.99 0 0);
-    --sidebar-foreground: oklch(0.26 0 0);
-    --sidebar-primary: oklch(0.33 0 0);
-    --sidebar-primary-foreground: oklch(0.99 0 0);
-    --sidebar-accent: oklch(0.98 0 0);
-    --sidebar-accent-foreground: oklch(0.33 0 0);
-    --sidebar-border: oklch(0.94 0 0);
-    --sidebar-ring: oklch(0.77 0 0);
-    --font-sans:
-      ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-      Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif,
-      "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
-      "Noto Color Emoji";
-    --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
-    --font-mono:
-      ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
-      "Courier New", monospace;
-    --radius: 0.5rem;
-    --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
-    --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
-    --shadow-sm:
-      0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 1px 2px -1px hsl(0 0% 0% / 0.1);
-    --shadow:
-      0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 1px 2px -1px hsl(0 0% 0% / 0.1);
-    --shadow-md:
-      0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 2px 4px -1px hsl(0 0% 0% / 0.1);
-    --shadow-lg:
-      0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 4px 6px -1px hsl(0 0% 0% / 0.1);
-    --shadow-xl:
-      0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 8px 10px -1px hsl(0 0% 0% / 0.1);
-    --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
+    --background: #f4f8fb;
+    --foreground: #0f1b2d;
+    --card: #ffffff;
+    --card-foreground: #0f1b2d;
+    --popover: #ffffff;
+    --popover-foreground: #0f1b2d;
+    --primary: #1e3f73;
+    --primary-foreground: #ffffff;
+    --secondary: #ddf6fa;
+    --secondary-foreground: #0b4a57;
+    --muted: #e9f0f6;
+    --muted-foreground: #5b6b80;
+    --accent: #dce8f3;
+    --accent-foreground: #0f1b2d;
+    --destructive: #d0482d;
+    --destructive-foreground: #ffffff;
+    --border: #d3dde8;
+    --input: #d3dde8;
+    --ring: #19c3dc;
+    --chart-1: #1e3f73;
+    --chart-2: #19c3dc;
+    --chart-3: #10b981;
+    --chart-4: #a56a07;
+    --chart-5: #d0482d;
+    --sidebar: #ffffff;
+    --sidebar-foreground: #0f1b2d;
+    --sidebar-primary: #1e3f73;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #e9f0f6;
+    --sidebar-accent-foreground: #0f1b2d;
+    --sidebar-border: #d3dde8;
+    --sidebar-ring: #19c3dc;
+    --radius: 0.75rem;
+    --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-serif: ui-serif, Georgia, Cambria, serif;
   }
 
   .dark {
-    --background: oklch(0.18 0 0);
-    --foreground: oklch(0.95 0 0);
-    --card: oklch(0.21 0 0);
-    --card-foreground: oklch(0.95 0 0);
-    --popover: oklch(0.21 0 0);
-    --popover-foreground: oklch(0.95 0 0);
-    --primary: oklch(0.92 0.05 66.17);
-    --primary-foreground: oklch(0.2 0.02 200.2);
-    --secondary: oklch(0.32 0.02 63.7);
-    --secondary-foreground: oklch(0.92 0.05 66.17);
-    --muted: oklch(0.25 0 0);
-    --muted-foreground: oklch(0.77 0 0);
-    --accent: oklch(0.29 0 0);
-    --accent-foreground: oklch(0.95 0 0);
-    --destructive: oklch(0.63 0.19 33.34);
-    --destructive-foreground: oklch(1 0 0);
-    --border: oklch(0.24 0.01 91.75);
-    --input: oklch(0.4 0 0);
-    --ring: oklch(0.92 0.05 66.17);
-    --chart-1: oklch(0.92 0.05 66.17);
-    --chart-2: oklch(0.32 0.02 63.7);
-    --chart-3: oklch(0.29 0 0);
-    --chart-4: oklch(0.35 0.02 67);
-    --chart-5: oklch(0.92 0.05 67.09);
-    --sidebar: oklch(0.21 0.01 285.89);
-    --sidebar-foreground: oklch(0.97 0 286.38);
-    --sidebar-primary: oklch(0.49 0.22 264.38);
-    --sidebar-primary-foreground: oklch(1 0 0);
-    --sidebar-accent: oklch(0.27 0.01 286.03);
-    --sidebar-accent-foreground: oklch(0.97 0 286.38);
-    --sidebar-border: oklch(0.27 0.01 286.03);
-    --sidebar-ring: oklch(0.87 0.01 286.29);
-    --font-sans:
-      ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-      Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif,
-      "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
-      "Noto Color Emoji";
-    --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
-    --font-mono:
-      ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
-      "Courier New", monospace;
-    --radius: 0.5rem;
-    --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
-    --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
-    --shadow-sm:
-      0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 1px 2px -1px hsl(0 0% 0% / 0.1);
-    --shadow:
-      0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 1px 2px -1px hsl(0 0% 0% / 0.1);
-    --shadow-md:
-      0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 2px 4px -1px hsl(0 0% 0% / 0.1);
-    --shadow-lg:
-      0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 4px 6px -1px hsl(0 0% 0% / 0.1);
-    --shadow-xl:
-      0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 8px 10px -1px hsl(0 0% 0% / 0.1);
-    --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
+    --background: #0b1220;
+    --foreground: #e6edf7;
+    --card: #111a2b;
+    --card-foreground: #e6edf7;
+    --popover: #162238;
+    --popover-foreground: #e6edf7;
+    --primary: #4fd1e6;
+    --primary-foreground: #06202a;
+    --secondary: #133646;
+    --secondary-foreground: #9eeaf7;
+    --muted: #1a2538;
+    --muted-foreground: #9aabc2;
+    --accent: #1d2b44;
+    --accent-foreground: #e6edf7;
+    --destructive: #ff7a5c;
+    --destructive-foreground: #ffffff;
+    --border: #23314a;
+    --input: #23314a;
+    --ring: #4fd1e6;
+    --chart-1: #4fd1e6;
+    --chart-2: #19c3dc;
+    --chart-3: #34d399;
+    --chart-4: #fbbf24;
+    --chart-5: #ff7a5c;
+    --sidebar: #111a2b;
+    --sidebar-foreground: #e6edf7;
+    --sidebar-primary: #4fd1e6;
+    --sidebar-primary-foreground: #06202a;
+    --sidebar-accent: #1a2538;
+    --sidebar-accent-foreground: #e6edf7;
+    --sidebar-border: #23314a;
+    --sidebar-ring: #4fd1e6;
   }
-}
 
-@layer base {
   * {
     @apply border-border outline-ring/50;
   }
   body {
     @apply bg-background text-foreground;
+    font-family: var(--font-sans);
+  }
+}
+
+/* Liquid Glass Navbar (matches user-supplied SVG displacement filter + spring indicator) */
+.liquid-nav {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: url(#liquid-glass-filter) blur(10px) saturate(145%);
+  -webkit-backdrop-filter: url(#liquid-glass-filter) blur(10px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  overflow: hidden;
+  box-shadow:
+    0 14px 32px -12px rgba(15, 27, 45, 0.22),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.62),
+    inset 0 -1.5px 1.5px rgba(255, 255, 255, 0.20),
+    inset 2px 0 6px -1px rgba(255, 255, 255, 0.28),
+    inset -2px 0 6px -1px rgba(255, 255, 255, 0.28);
+}
+
+.dark .liquid-nav {
+  background: rgba(17, 26, 43, 0.42);
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow:
+    0 16px 36px -12px rgba(0, 0, 0, 0.45),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.24),
+    inset 0 -1.5px 1.5px rgba(255, 255, 255, 0.10);
+}
+
+.liquid-indicator {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 6px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 4px 12px rgba(30, 63, 115, 0.12);
+  transition:
+    transform 0.45s cubic-bezier(0.34, 1.32, 0.64, 1),
+    width 0.35s cubic-bezier(0.34, 1.25, 0.64, 1);
+  pointer-events: none;
+}
+
+.dark .liquid-indicator {
+  background: rgba(79, 209, 230, 0.18);
+  border-color: rgba(79, 209, 230, 0.38);
+}
+
+.liquid-nav-btn {
+  position: relative;
+  z-index: 2;
+  border: none;
+  background: transparent;
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding: 8px 16px;
+  border-radius: 9999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: color 0.2s ease, transform 0.18s ease;
+}
+
+.liquid-nav-btn:active {
+  transform: scale(0.96);
+}
+
+/* Chat Thread Wallpaper */
+.insuretalk-chat-bg {
+  background-image: url("/images/chat_bg_light.webp");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.dark .insuretalk-chat-bg {
+  background-image: url("/images/chat_bg_dark.webp");
+}
+
+/* Floating Insurance Doodles */
+@keyframes insure-float-a {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-4deg) scale(0.95);
+  }
+  50% {
+    transform: translate3d(8px, -12px, 0) rotate(6deg) scale(1.12);
+  }
+}
+
+@keyframes insure-float-b {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(5deg) scale(1.08);
+  }
+  50% {
+    transform: translate3d(-9px, 10px, 0) rotate(-6deg) scale(0.92);
   }
 }

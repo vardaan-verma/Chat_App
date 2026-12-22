@@ -251,7 +251,7 @@ export function MessageList({ participants }: MessageListProps) {
   const pillCount = unseenBelowCount || unreadIncomingIds.length;
 
   return (
-    <div className="relative flex-1 h-full overflow-hidden">
+    <div className="relative flex-1 h-full overflow-hidden insuretalk-chat-bg">
       <ScrollArea
         className="h-full w-full flex flex-col"
         ref={scrollAreaRef}

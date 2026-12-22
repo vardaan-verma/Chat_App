@@ -1,14 +1,14 @@
 "use client";
 
-import { Languages, LogOut, MessageSquare, Settings, Shield } from "lucide-react";
+import { Languages, LogOut, Settings, Shield } from "lucide-react";
 import { SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { InsureTalkWordmark } from "@/components/InsureTalkWordmark";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { menuItems } from "@/lib/navigation/menuItem";
 import { cn } from "@/lib/utils";
-import { config } from "@/config";
 import { useAppDispatch, useAppSelector } from "@/hooks";
 import { clearAuth } from "@/lib/redux/slices/user-slice";
 import { TERMINATE_SOCKET } from "@/lib/redux/chatSocketActions";
@@ -55,8 +55,8 @@ function MobileNav({ pathname, setIsOpen }: MobileNavProps) {
             className="flex items-center space-x-2"
             onClick={() => setIsOpen(false)}
           >
-            <MessageSquare className="text-primary" />
-            <SheetTitle className="font-bold">{config.appName}</SheetTitle>
+            <SheetTitle className="sr-only">InsureTalk</SheetTitle>
+            <InsureTalkWordmark size="sm" />
           </Link>
         </div>
       </SheetHeader>

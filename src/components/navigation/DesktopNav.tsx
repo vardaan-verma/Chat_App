@@ -1,13 +1,13 @@
 "use client";
 
-import { menuItems } from "@/lib/navigation/menuItem";
+import { useCallback, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { NavigationMenuList } from "@/components/ui/navigation-menu";
+import { menuItems } from "@/lib/navigation/menuItem";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { InsureTalkWordmark } from "@/components/InsureTalkWordmark";
 import { Languages, LogOut, Shield } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/hooks";
 import { clearAuth } from "@/lib/redux/slices/user-slice";
@@ -21,12 +21,48 @@ function DesktopNav({ pathname }: { pathname: string }) {
   const router = useRouter();
   const { lang, setLang, t } = useI18n();
 
+  const navRef = useRef<HTMLDivElement>(null);
+  const indicatorRef = useRef<HTMLDivElement>(null);
+
   const labelMap: Record<string, string> = {
     "/chats": t.nav.chats,
     "/payments": t.nav.payments,
     "/profile": t.nav.profile,
     "/settings": t.nav.settings,
   };
+
+  const navLinks = [
+    ...menuItems.map((item) => ({
+      href: item.href,
+      label: labelMap[item.href] || item.name,
+      icon: item.icon,
+    })),
+    ...(user?.role === "ADMIN"
+      ? [{ href: "/admin", label: t.nav.admin, icon: Shield }]
+      : []),
+  ];
+
+  const syncIndicator = useCallback(() => {
+    const navEl = navRef.current;
+    const indEl = indicatorRef.current;
+    if (!navEl || !indEl) return;
+    const activeEl = navEl.querySelector<HTMLElement>('[data-active="true"]');
+    if (!activeEl) {
+      indEl.style.opacity = "0";
+      return;
+    }
+    const nr = navEl.getBoundingClientRect();
+    const br = activeEl.getBoundingClientRect();
+    indEl.style.opacity = "1";
+    indEl.style.width = `${br.width}px`;
+    indEl.style.transform = `translateX(${br.left - nr.left - 6}px)`;
+  }, []);
+
+  useEffect(() => {
+    syncIndicator();
+    window.addEventListener("resize", syncIndicator);
+    return () => window.removeEventListener("resize", syncIndicator);
+  }, [pathname, user?.role, lang, syncIndicator]);
 
   const handleLogout = async () => {
     try {
@@ -41,47 +77,38 @@ function DesktopNav({ pathname }: { pathname: string }) {
   };
 
   return (
-    <NavigationMenuList className="w-screen justify-evenly items-center" role="navigation">
-      <div className="font-bold text-base tracking-tight px-2">{t.appName}</div>
-      {menuItems.map((item, index) => (
-        <motion.div
-          key={item.href}
-          initial={{ y: -10, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: 0.3, delay: 0.1 + index * 0.1 }}
-          className="py-4"
-        >
-          <Link
-            href={item.href}
-            className={cn(
-              "flex items-center text-sm font-medium transition-colors hover:text-primary",
-              pathname === item.href
-                ? "text-foreground"
-                : "text-muted-foreground",
-            )}
-          >
-            <item.icon className="mr-2 h-4 w-4" />
-            {labelMap[item.href] || item.name}
-          </Link>
-        </motion.div>
-      ))}
-      {user?.role === "ADMIN" && (
-        <div className="py-4">
-          <Link
-            href="/admin"
-            className={cn(
-              "flex items-center text-sm font-medium transition-colors hover:text-primary",
-              pathname === "/admin"
-                ? "text-foreground"
-                : "text-muted-foreground",
-            )}
-          >
-            <Shield className="mr-2 h-4 w-4" />
-            {t.nav.admin}
-          </Link>
-        </div>
-      )}
-      <div className="flex items-center gap-2 py-2">
+    <>
+      <Link href="/chats" className="shrink-0">
+        <InsureTalkWordmark size="sm" />
+      </Link>
+
+      {/* Liquid Glass Pill Navigation */}
+      <nav ref={navRef} className="liquid-nav" aria-label="Primary navigation">
+        <div ref={indicatorRef} className="liquid-indicator" aria-hidden="true" />
+        {navLinks.map((item) => {
+          const isActive =
+            pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              data-active={isActive ? "true" : "false"}
+              className={cn(
+                "liquid-nav-btn",
+                isActive
+                  ? "text-primary font-semibold"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Icon className="h-4 w-4" />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="flex items-center gap-2 shrink-0">
         {user && (
           <Link href="/profile" title={user.name || user.username}>
             <UserAvatar
@@ -96,18 +123,24 @@ function DesktopNav({ pathname }: { pathname: string }) {
         <Button
           variant="outline"
           size="sm"
+          className="rounded-full"
           onClick={() => setLang(lang === "en" ? "hi" : "en")}
           aria-label="Switch language"
         >
           <Languages className="mr-1 h-4 w-4" />
           {lang === "en" ? "हिन्दी" : "EN"}
         </Button>
-        <Button variant="ghost" size="sm" onClick={handleLogout}>
-          <LogOut className="mr-2 h-4 w-4" />
+        <Button
+          variant="ghost"
+          size="sm"
+          className="rounded-full text-destructive hover:text-destructive"
+          onClick={handleLogout}
+        >
+          <LogOut className="mr-1.5 h-4 w-4" />
           {t.nav.logout}
         </Button>
       </div>
-    </NavigationMenuList>
+    </>
   );
 }
 

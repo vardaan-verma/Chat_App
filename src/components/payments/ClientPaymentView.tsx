@@ -10,8 +10,8 @@ import {
   getMyPaymentSummary,
   resolveQrImageUrl,
 } from "@/services/payment/payment-operations";
+import { MetallicPaymentCard } from "./MetallicPaymentCard";
 import {
-  Badge,
   Button,
   Card,
   CardContent,
@@ -24,7 +24,6 @@ import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
-  Clock,
   IndianRupee,
   MessageSquare,
   QrCode,
@@ -141,42 +140,26 @@ export function ClientPaymentView() {
             </CardHeader>
             <CardContent className="space-y-4">
               {activeRequest ? (
-                <>
-                  <div className="rounded-xl border bg-muted/30 p-4 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                        Assigned Amount Due
-                      </span>
-                      <Badge className="bg-amber-500 hover:bg-amber-500 text-white">
-                        <Clock className="h-3 w-3 mr-1" />
-                        Pending
-                      </Badge>
-                    </div>
-                    <div
-                      className="text-3xl font-bold tracking-tight tabular-nums"
-                      data-testid="assigned-payment-amount"
-                    >
-                      {formatInr(activeRequest.amountInr)}
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Assigned on {formatDateTime(activeRequest.createdAt)}
-                    </p>
-                  </div>
-
-                  <div className="rounded-lg border border-dashed p-3.5 text-sm text-muted-foreground space-y-3">
-                    <p>
-                      After paying via the QR code, let the administrator know
-                      directly in InsureTalk messaging so your payment can be
-                      approved.
-                    </p>
-                    <Link href="/chats" className="inline-block w-full sm:w-auto">
-                      <Button className="w-full sm:w-auto" size="sm">
+                <MetallicPaymentCard
+                  status="PENDING"
+                  amountLabel={formatInr(activeRequest.amountInr)}
+                  headerSubtitle={activeRequest.qrLabel || "Assigned Premium"}
+                  statusLabel="Pending"
+                  assignedDate={formatDateTime(activeRequest.createdAt)}
+                  datePaid="Not yet paid"
+                  infoText="Scan the QR code with any UPI app, then message your administrator to confirm."
+                  footer={
+                    <Link href="/chats" className="block w-full">
+                      <Button
+                        className="w-full h-11 rounded-full bg-white text-[#0F1B2D] hover:bg-white/90 font-semibold"
+                        size="sm"
+                      >
                         <MessageSquare className="h-4 w-4 mr-1.5" />
                         Message Administrator
                       </Button>
                     </Link>
-                  </div>
-                </>
+                  }
+                />
               ) : (
                 <div className="space-y-4">
                   <div
@@ -190,37 +173,31 @@ export function ClientPaymentView() {
                   </div>
 
                   {latestRequest && (
-                    <div className="rounded-lg border bg-muted/20 p-3.5 text-xs space-y-1">
-                      <div className="font-medium text-foreground">
-                        Latest Recorded Payment
-                      </div>
-                      <div className="flex items-center justify-between gap-2 text-muted-foreground">
-                        <span>
-                          {formatInr(latestRequest.amountInr)} —{" "}
-                          {latestRequest.status === "PAID"
-                            ? `Paid (${formatDateTime(latestRequest.approvedAt)})`
-                            : `Cancelled (${formatDateTime(latestRequest.cancelledAt)})`}
-                        </span>
-                        <Badge
-                          variant={
-                            latestRequest.status === "PAID"
-                              ? "default"
-                              : "secondary"
-                          }
-                          className={
-                            latestRequest.status === "PAID"
-                              ? "bg-emerald-600 hover:bg-emerald-600 text-white"
-                              : ""
-                          }
-                        >
-                          {latestRequest.status === "PAID" ? "Paid" : "Cancelled"}
-                        </Badge>
-                      </div>
-                    </div>
+                    <MetallicPaymentCard
+                      status={latestRequest.status}
+                      amountLabel={formatInr(latestRequest.amountInr)}
+                      headerSubtitle={
+                        latestRequest.qrLabel || "Latest Payment"
+                      }
+                      statusLabel={
+                        latestRequest.status === "PAID" ? "Paid" : "Cancelled"
+                      }
+                      assignedDate={formatDateTime(latestRequest.createdAt)}
+                      datePaid={
+                        latestRequest.status === "PAID"
+                          ? formatDateTime(latestRequest.approvedAt)
+                          : "Cancelled"
+                      }
+                      infoText={
+                        latestRequest.status === "PAID"
+                          ? `Verified by your administrator on ${formatDateTime(latestRequest.approvedAt)}.`
+                          : `Cancelled on ${formatDateTime(latestRequest.cancelledAt)}.`
+                      }
+                    />
                   )}
 
                   <Link href="/profile?tab=payments" className="inline-block">
-                    <Button variant="outline" size="sm">
+                    <Button variant="outline" size="sm" className="rounded-full">
                       <ReceiptText className="h-4 w-4 mr-1.5" />
                       View Payment History
                     </Button>

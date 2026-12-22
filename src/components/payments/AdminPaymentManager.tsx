@@ -44,6 +44,7 @@ import {
   Textarea,
   UserAvatar,
 } from "@/components/ui";
+import { MetallicPaymentCard } from "./MetallicPaymentCard";
 import {
   Archive,
   CheckCircle2,
@@ -993,71 +994,62 @@ export function AdminPaymentManager() {
                 </table>
               </div>
 
-              {/* Mobile / Tablet Cards */}
-              <div className="lg:hidden space-y-3">
+              {/* Mobile / Tablet Metallic Cards */}
+              <div className="lg:hidden space-y-4">
                 {payments.map((p) => (
-                  <div key={p.id} className="rounded-lg border p-3.5 space-y-2.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="font-semibold text-sm">
-                          {p.clientDisplayName || p.clientUserId}
-                        </p>
-                        <p className="text-xs font-mono text-muted-foreground">
-                          @{p.clientUserId}
-                        </p>
-                      </div>
-                      {paymentStatusBadge(p.status)}
-                    </div>
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="font-bold tabular-nums text-base">
-                        {formatInr(p.amountInr)}
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        QR: {p.qrLabel ?? "—"}
-                      </span>
-                    </div>
-                    <div className="text-xs text-muted-foreground space-y-0.5">
-                      <div>Created: {formatDateTime(p.createdAt)}</div>
-                      {p.approvedAt && (
-                        <div>
-                          Approved: {formatDateTime(p.approvedAt)}
-                          {p.approvedByName ? ` (${p.approvedByName})` : ""}
-                        </div>
-                      )}
-                      {p.cancelledAt && (
-                        <div>Cancelled: {formatDateTime(p.cancelledAt)}</div>
-                      )}
-                      {p.status === "CANCELLED" && p.approvedAt && (
-                        <div className="text-destructive">
-                          Corrected after approval
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      {p.status === "PENDING" && (
-                        <>
-                          <Button
-                            size="sm"
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                            onClick={() => setApproveTarget(p)}
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-                            Approve
-                          </Button>
+                  <MetallicPaymentCard
+                    key={p.id}
+                    status={p.status}
+                    amountLabel={formatInr(p.amountInr)}
+                    headerSubtitle={`${p.clientDisplayName || p.clientUserId} (@${p.clientUserId})`}
+                    statusLabel={
+                      p.status === "PAID"
+                        ? "Paid"
+                        : p.status === "CANCELLED"
+                          ? "Cancelled"
+                          : "Pending"
+                    }
+                    assignedDate={formatDateTime(p.createdAt)}
+                    datePaid={
+                      p.approvedAt
+                        ? formatDateTime(p.approvedAt)
+                        : p.status === "CANCELLED"
+                          ? "Cancelled"
+                          : "Not yet paid"
+                    }
+                    leading={
+                      <UserAvatar
+                        avatarId={p.clientAvatarId}
+                        name={p.clientDisplayName || p.clientUserId}
+                        size="sm"
+                      />
+                    }
+                    footer={
+                      p.status === "PENDING" ? (
+                        <div className="flex flex-wrap gap-2">
                           <Button
                             size="sm"
                             variant="outline"
+                            className="flex-1 rounded-full bg-transparent border-white/55 text-white hover:bg-white/15 hover:text-white"
                             onClick={() => setCancelTarget(p)}
                           >
                             <XCircle className="h-3.5 w-3.5 mr-1" />
                             Cancel
                           </Button>
-                        </>
-                      )}
-                      {p.status === "PAID" && (
+                          <Button
+                            size="sm"
+                            className="flex-1 rounded-full bg-white text-[#065F46] hover:bg-white/90 font-semibold"
+                            onClick={() => setApproveTarget(p)}
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                            Approve Paid
+                          </Button>
+                        </div>
+                      ) : p.status === "PAID" ? (
                         <Button
                           size="sm"
                           variant="outline"
+                          className="w-full rounded-full bg-transparent border-white/55 text-white hover:bg-white/15 hover:text-white"
                           onClick={() => {
                             setCorrectionReason("");
                             setCorrectTarget(p);
@@ -1066,9 +1058,9 @@ export function AdminPaymentManager() {
                           <RotateCcw className="h-3.5 w-3.5 mr-1" />
                           Correct Status
                         </Button>
-                      )}
-                    </div>
-                  </div>
+                      ) : undefined
+                    }
+                  />
                 ))}
               </div>
 
