@@ -1,4 +1,5 @@
 import { api, handleApiResponse } from "../api-client";
+import { unregisterWebFcmToken } from "@/lib/fcm";
 import { ApiResponse } from "@/types";
 
 export interface BackendUser {
@@ -23,6 +24,7 @@ export async function loginWithUserId(payload: {
 }
 
 export async function logoutSession(): Promise<void> {
+  await unregisterWebFcmToken();
   const response = await api.post<ApiResponse<null>>("/auth/logout");
   handleApiResponse<null>(response);
 }

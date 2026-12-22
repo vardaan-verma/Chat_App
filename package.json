@@ -40,6 +40,7 @@
     "embla-carousel-autoplay": "^8.6.0",
     "embla-carousel-react": "^8.6.0",
     "emoji-picker-react": "^4.12.2",
+    "firebase": "^13.5.1",
     "framer-motion": "^12.16.0",
     "lodash": "^4.17.21",
     "lucide-react": "^0.516.0",
