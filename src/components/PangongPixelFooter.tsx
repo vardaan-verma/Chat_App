@@ -3,12 +3,10 @@
 import { useEffect, useRef } from "react";
 import { useTheme } from "next-themes";
 
-const W = 360;
 const H = 135;
 const LAKE_TOP = 78;
 const ROAD_TOP = 107;
 const SPEED = 0.3;
-const RIDER_X = 88;
 
 const BAYER = [
   [0, 8, 2, 10],
@@ -46,6 +44,79 @@ function mixCol(dayRGB: RGB, nightRGB: RGB, p: number, a = 1): string {
 function hash1(n: number): number {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return s - Math.floor(s);
+}
+
+interface SceneBuffers {
+  w: number;
+  riderX: number;
+  moonX: number;
+  farPeaks: Float32Array;
+  nearHills: Float32Array;
+  clouds: Array<{ x: number; y: number; w: number; spd: number }>;
+  stars: Array<{ x: number; y: number; phase: number; bright: boolean }>;
+  pebbles: Array<{
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    shade: number;
+  }>;
+}
+
+function buildSceneBuffers(w: number): SceneBuffers {
+  const farPeaks = new Float32Array(w);
+  const nearHills = new Float32Array(w);
+  for (let x = 0; x < w; x++) {
+    const a = (x / 360) * Math.PI * 2;
+    farPeaks[x] =
+      20 +
+      Math.sin(a * 2 + 0.4) * 8 +
+      Math.sin(a * 5 - 1.1) * 5.5 +
+      Math.abs(Math.cos(a * 3 + 0.8)) * 6.5 +
+      Math.sin(a * 11) * 1.5;
+
+    nearHills[x] =
+      13 +
+      Math.sin(a * 3 + 2.1) * 5.5 +
+      Math.cos(a * 6 - 0.5) * 3.2 +
+      Math.sin(a * 9 + 1.2) * 1.4;
+  }
+
+  const cloudCount = Math.max(4, Math.round(w / 95));
+  const clouds = Array.from({ length: cloudCount }, (_, i) => ({
+    x: Math.floor((i / cloudCount) * (w + 60)),
+    y: 18 + Math.floor(hash1(i * 13 + 2) * 14),
+    w: 42 + Math.floor(hash1(i * 13 + 5) * 18),
+    spd: 0.06 + hash1(i * 13 + 9) * 0.035,
+  }));
+
+  const starCount = Math.max(40, Math.round(w * 0.12));
+  const stars = Array.from({ length: starCount }, (_, i) => ({
+    x: Math.floor(hash1(i * 3 + 1) * w),
+    y: 12 + Math.floor(hash1(i * 3 + 2) * 48),
+    phase: hash1(i * 3 + 3) * Math.PI * 2,
+    bright: hash1(i * 5 + 7) > 0.65,
+  }));
+
+  const pebbleCount = Math.max(60, Math.round(w * 0.17));
+  const pebbles = Array.from({ length: pebbleCount }, (_, i) => ({
+    x: hash1(i * 7 + 1) * w,
+    y: ROAD_TOP + 3 + Math.floor(hash1(i * 7 + 2) * (H - ROAD_TOP - 5)),
+    w: hash1(i * 7 + 3) > 0.72 ? 3 : 2,
+    h: hash1(i * 7 + 4) > 0.8 ? 2 : 1,
+    shade: hash1(i * 7 + 5),
+  }));
+
+  return {
+    w,
+    riderX: Math.round(clamp(w * 0.18, 60, 220)),
+    moonX: Math.round(w * 0.78),
+    farPeaks,
+    nearHills,
+    clouds,
+    stars,
+    pebbles,
+  };
 }
 
 export function PangongPixelFooter() {
@@ -95,52 +166,32 @@ export function PangongPixelFooter() {
     if (!canvas) return;
     const ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) return;
+
+    let scene = buildSceneBuffers(canvas.width || 640);
+
+    const updateCanvasSize = () => {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      // Match logical width to rendered aspect ratio so the full 0..135 height
+      // (mountains, rider helmet, lake, road) is never cropped or zoomed in.
+      const nextW = clamp(Math.round(H * (rect.width / rect.height)), 320, 1400);
+      if (Math.abs(nextW - scene.w) >= 8) {
+        canvas.width = nextW;
+        canvas.height = H;
+        ctx.imageSmoothingEnabled = false;
+        scene = buildSceneBuffers(nextW);
+      }
+    };
+
+    updateCanvasSize();
+    const ro = new ResizeObserver(updateCanvasSize);
+    ro.observe(canvas);
     ctx.imageSmoothingEnabled = false;
 
     const px = (x: number, y: number, w: number, h: number, col: string) => {
       ctx.fillStyle = col;
       ctx.fillRect(Math.floor(x), Math.floor(y), Math.floor(w), Math.floor(h));
     };
-
-    const farPeaks = new Float32Array(W);
-    const nearHills = new Float32Array(W);
-    for (let x = 0; x < W; x++) {
-      const a = (x / W) * Math.PI * 2;
-      farPeaks[x] =
-        20 +
-        Math.sin(a * 2 + 0.4) * 8 +
-        Math.sin(a * 5 - 1.1) * 5.5 +
-        Math.abs(Math.cos(a * 3 + 0.8)) * 6.5 +
-        Math.sin(a * 11) * 1.5;
-
-      nearHills[x] =
-        13 +
-        Math.sin(a * 3 + 2.1) * 5.5 +
-        Math.cos(a * 6 - 0.5) * 3.2 +
-        Math.sin(a * 9 + 1.2) * 1.4;
-    }
-
-    const clouds = [
-      { x: 24, y: 26, w: 44, spd: 0.08 },
-      { x: 118, y: 20, w: 58, spd: 0.06 },
-      { x: 222, y: 28, w: 48, spd: 0.09 },
-      { x: 304, y: 22, w: 52, spd: 0.07 },
-    ];
-
-    const stars = Array.from({ length: 42 }, (_, i) => ({
-      x: Math.floor(hash1(i * 3 + 1) * W),
-      y: 12 + Math.floor(hash1(i * 3 + 2) * 48),
-      phase: hash1(i * 3 + 3) * Math.PI * 2,
-      bright: hash1(i * 5 + 7) > 0.65,
-    }));
-
-    const pebbles = Array.from({ length: 60 }, (_, i) => ({
-      x: hash1(i * 7 + 1) * W,
-      y: ROAD_TOP + 3 + Math.floor(hash1(i * 7 + 2) * (H - ROAD_TOP - 5)),
-      w: hash1(i * 7 + 3) > 0.72 ? 3 : 2,
-      h: hash1(i * 7 + 4) > 0.8 ? 2 : 1,
-      shade: hash1(i * 7 + 5),
-    }));
 
     const dustPuffs: Array<{
       x: number;
@@ -153,6 +204,7 @@ export function PangongPixelFooter() {
     }> = [];
 
     const drawSky = (p: number) => {
+      const W = scene.w;
       const state = stateRef.current;
       const twilight = Math.sin(p * Math.PI);
 
@@ -202,7 +254,7 @@ export function PangongPixelFooter() {
 
       const cloudAlpha = clamp(1 - p * 1.45, 0, 1);
       if (cloudAlpha > 0.02) {
-        clouds.forEach((c) => {
+        scene.clouds.forEach((c) => {
           const cx =
             (((c.x - state.scroll * c.spd) % (W + 76)) + (W + 76)) % (W + 76) -
             38;
@@ -217,7 +269,7 @@ export function PangongPixelFooter() {
 
       const starAlpha = clamp((p - 0.25) / 0.75, 0, 1);
       if (starAlpha > 0.02) {
-        stars.forEach((s) => {
+        scene.stars.forEach((s) => {
           if (s.y < 18 && BAYER[s.y & 3][s.x & 3] / 16 > starAlpha) return;
           const tw = 0.65 + 0.35 * Math.sin(state.time * 0.04 + s.phase);
           const a = starAlpha * tw;
@@ -232,7 +284,7 @@ export function PangongPixelFooter() {
           );
         });
 
-        const mx = 282;
+        const mx = scene.moonX;
         const my = 32;
         const mr = 7;
         for (let dy = -12; dy <= 12; dy++) {
@@ -259,6 +311,7 @@ export function PangongPixelFooter() {
     };
 
     const drawMountains = (p: number) => {
+      const W = scene.w;
       const state = stateRef.current;
       const farOff = Math.floor(state.scroll * 0.12);
       const nearOff = Math.floor(state.scroll * 0.28);
@@ -270,9 +323,9 @@ export function PangongPixelFooter() {
       for (let x = 0; x < W; x++) {
         const idx = (((x + farOff) % W) + W) % W;
         const nextIdx = (idx + 1) % W;
-        const h = Math.round(farPeaks[idx]);
+        const h = Math.round(scene.farPeaks[idx]);
         const topY = LAKE_TOP - h;
-        const slope = farPeaks[nextIdx] - farPeaks[idx];
+        const slope = scene.farPeaks[nextIdx] - scene.farPeaks[idx];
         px(x, topY, 1, h, slope > 0 ? cFarShade : cFarRock);
         if (h > 22) {
           const snowH = Math.min(h - 20, 6 + (slope < 0 ? 2 : 0));
@@ -287,15 +340,16 @@ export function PangongPixelFooter() {
       for (let x = 0; x < W; x++) {
         const idx = (((x + nearOff) % W) + W) % W;
         const nextIdx = (idx + 1) % W;
-        const h = Math.round(nearHills[idx]);
+        const h = Math.round(scene.nearHills[idx]);
         const topY = LAKE_TOP - h;
-        const slope = nearHills[nextIdx] - nearHills[idx];
+        const slope = scene.nearHills[nextIdx] - scene.nearHills[idx];
         px(x, topY, 1, h, slope > 0.1 ? cNearShd : cNearLit);
         if (slope <= 0.1) px(x, topY, 1, 1, cNearRim);
       }
     };
 
     const drawPangongLake = (p: number) => {
+      const W = scene.w;
       const state = stateRef.current;
       const lakeH = ROAD_TOP - LAKE_TOP;
       const lakeOff = state.scroll * 0.48;
@@ -308,7 +362,8 @@ export function PangongPixelFooter() {
       }
 
       const sparkleCol = mixCol([152, 232, 240], [74, 114, 168], p, 0.72);
-      for (let i = 0; i < 30; i++) {
+      const sparkleCount = Math.max(30, Math.round(W * 0.085));
+      for (let i = 0; i < sparkleCount; i++) {
         const wy = LAKE_TOP + 2 + ((i * 7) % (lakeH - 4));
         const wx =
           ((Math.floor(
@@ -332,7 +387,7 @@ export function PangongPixelFooter() {
           );
           if (halfW > 0) {
             px(
-              282 - halfW + shift,
+              scene.moonX - halfW + shift,
               y,
               halfW * 2,
               1,
@@ -352,10 +407,11 @@ export function PangongPixelFooter() {
     };
 
     const drawGravelRoad = (p: number) => {
+      const W = scene.w;
       const state = stateRef.current;
       const roadH = H - ROAD_TOP;
       const roadOff = state.scroll * 1.45;
-      const beamStart = RIDER_X + 66;
+      const beamStart = scene.riderX + 66;
 
       for (let y = 0; y < roadH; y++) {
         const ty = y / roadH;
@@ -379,7 +435,7 @@ export function PangongPixelFooter() {
         mixCol([130, 124, 114], [22, 26, 34], p, 0.5)
       );
 
-      pebbles.forEach((pb) => {
+      scene.pebbles.forEach((pb) => {
         const pxPos = (((pb.x - roadOff) % W) + W) % W;
         let col: string;
         if (
@@ -414,7 +470,7 @@ export function PangongPixelFooter() {
 
     const drawRiderAndMotorcycle = (p: number) => {
       const state = stateRef.current;
-      const bx = RIDER_X;
+      const bx = scene.riderX;
       const groundY = 122;
       const bounce = Math.round(Math.sin(state.time * 0.22) * 0.5);
       const by = groundY + bounce;
@@ -651,7 +707,7 @@ export function PangongPixelFooter() {
 
       if (Math.random() < 0.12) {
         dustPuffs.push({
-          x: RIDER_X + 5 + Math.random() * 3,
+          x: scene.riderX + 5 + Math.random() * 3,
           y: 118 + Math.random() * 3,
           vx: -0.42 - Math.random() * 0.22,
           vy: -0.08 - Math.random() * 0.12,
@@ -669,7 +725,7 @@ export function PangongPixelFooter() {
       }
 
       const p = state.themeProgress;
-      ctx.clearRect(0, 0, W, H);
+      ctx.clearRect(0, 0, scene.w, H);
       drawSky(p);
       drawMountains(p);
       drawPangongLake(p);
@@ -678,7 +734,10 @@ export function PangongPixelFooter() {
     };
 
     rafId = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
   }, []);
 
   return (
@@ -697,9 +756,9 @@ export function PangongPixelFooter() {
       >
         <canvas
           ref={canvasRef}
-          width={W}
+          width={640}
           height={H}
-          className="w-full h-[185px] sm:h-[215px] lg:h-[245px] object-cover object-bottom block bg-transparent"
+          className="w-full h-[115px] sm:h-[130px] lg:h-[145px] block bg-transparent"
           style={{ imageRendering: "pixelated" }}
         />
       </div>
