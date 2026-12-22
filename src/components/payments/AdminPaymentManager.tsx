@@ -627,10 +627,10 @@ export function AdminPaymentManager() {
                           size="sm"
                           variant="destructive"
                           onClick={() => void handleDeleteQr(qr)}
-                          disabled={busy || (qr.referencedCount ?? 0) > 0}
+                          disabled={busy}
                           title={
                             (qr.referencedCount ?? 0) > 0
-                              ? "Referenced by historical payments — archive instead"
+                              ? "Delete QR code (payment history records are preserved)"
                               : "Delete QR code"
                           }
                         >
