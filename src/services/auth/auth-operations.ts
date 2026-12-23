@@ -15,12 +15,13 @@ export interface BackendUser {
 export async function loginWithUserId(payload: {
   userId: string;
   password: string;
-}): Promise<{ user: BackendUser }> {
-  const response = await api.post<ApiResponse<{ user: BackendUser }>>(
-    "/auth/login",
-    payload,
+}): Promise<{ user: BackendUser; socketToken?: string | null }> {
+  const response = await api.post<
+    ApiResponse<{ user: BackendUser; socketToken?: string | null }>
+  >("/auth/login", payload);
+  return handleApiResponse<{ user: BackendUser; socketToken?: string | null }>(
+    response,
   );
-  return handleApiResponse<{ user: BackendUser }>(response);
 }
 
 export async function logoutSession(): Promise<void> {
@@ -29,9 +30,16 @@ export async function logoutSession(): Promise<void> {
   handleApiResponse<null>(response);
 }
 
-export async function fetchCurrentUser(): Promise<{ user: BackendUser }> {
-  const response = await api.get<ApiResponse<{ user: BackendUser }>>("/auth/me");
-  return handleApiResponse<{ user: BackendUser }>(response);
+export async function fetchCurrentUser(): Promise<{
+  user: BackendUser;
+  socketToken?: string | null;
+}> {
+  const response = await api.get<
+    ApiResponse<{ user: BackendUser; socketToken?: string | null }>
+  >("/auth/me");
+  return handleApiResponse<{ user: BackendUser; socketToken?: string | null }>(
+    response,
+  );
 }
 
 export async function uploadMyProfileAvatar(

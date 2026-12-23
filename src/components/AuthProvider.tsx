@@ -18,11 +18,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const loadUser = () => {
       fetchCurrentUser()
-        .then(({ user }) => {
+        .then(({ user, socketToken }) => {
           if (!active) return;
           dispatch(
             setAuth({
-              token: "cookie-session",
+              token: socketToken || "cookie-session",
               user: {
                 id: user.id,
                 username: user.userId,

@@ -3,8 +3,7 @@ import { getSocketApiUrl } from "@/config";
 
 let socket: SocketIOClient.Socket | null = null;
 
-export function initializeSocket(_token: string): SocketIOClient.Socket {
-  void _token;
+export function initializeSocket(token: string): SocketIOClient.Socket {
   const activeFlag = (socket as unknown as { active?: boolean } | null)?.active;
   if (socket && (socket.connected || activeFlag)) {
     return socket;
@@ -25,6 +24,7 @@ export function initializeSocket(_token: string): SocketIOClient.Socket {
 
   socket = io(apiUrl, {
     withCredentials: true,
+    auth: token && token !== "cookie-session" ? { token } : undefined,
     transports: ["websocket", "polling"],
     reconnection: true,
     reconnectionAttempts: Infinity,

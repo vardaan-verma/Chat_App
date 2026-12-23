@@ -95,7 +95,7 @@ export const isConnectionHealthy = (): boolean => {
 export const checkConnectionHealth = async (): Promise<boolean> => {
   try {
     await api.get("/ping", {
-      timeout: 3000,
+      timeout: 10000,
     });
 
     isConnectionIssue = false;

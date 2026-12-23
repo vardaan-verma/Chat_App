@@ -89,9 +89,15 @@ export function FcmNotificationsManager() {
         detail?.body || "Administrator is ringing you.",
       );
     };
+    const onStopRing = () => {
+      stopRingSound();
+      setRingAlert(null);
+    };
     window.addEventListener("insuretalk:ring", onSocketRing);
+    window.addEventListener("insuretalk:stop-ring", onStopRing);
     return () => {
       window.removeEventListener("insuretalk:ring", onSocketRing);
+      window.removeEventListener("insuretalk:stop-ring", onStopRing);
       stopRingSound();
     };
   }, [triggerRingModal, stopRingSound]);
@@ -192,7 +198,10 @@ export function FcmNotificationsManager() {
       )}
 
       {ringAlert && (
-        <div className="fixed inset-0 z-[100] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 z-[100] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={(e) => e.stopPropagation()}
+        >
           <div className="w-full max-w-sm rounded-3xl bg-card border border-border p-6 text-center shadow-2xl space-y-4">
             <div className="mx-auto h-16 w-16 rounded-full bg-amber-500/20 text-amber-500 flex items-center justify-center animate-bounce">
               <BellRing className="h-8 w-8" />

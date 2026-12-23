@@ -1,6 +1,6 @@
 "use client";
 import { motion } from "framer-motion";
-import { MessageSquarePlus, Search, Users } from "lucide-react";
+import { MessageSquarePlus, PhoneOff, Search, Users } from "lucide-react";
 import { ChatItem } from "@/components";
 import {
   Button,
@@ -190,15 +190,31 @@ export function ChatSidebar() {
     >
       <motion.div className="flex flex-col h-full">
         <div className="p-4 space-y-2">
-          <div className="relative">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="Search chats..."
-              className="pl-8"
-              value={searchChatQuery}
-              onChange={handleChatSearch}
-            />
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                type="search"
+                placeholder="Search chats..."
+                className="pl-8"
+                value={searchChatQuery}
+                onChange={handleChatSearch}
+              />
+            </div>
+            <Button
+              type="button"
+              size="icon"
+              variant="outline"
+              title="Stop incoming ring"
+              aria-label="Stop incoming ring"
+              className="shrink-0"
+              onClick={() => {
+                window.dispatchEvent(new CustomEvent("insuretalk:stop-ring"));
+                toast.success("Stopped incoming ring.");
+              }}
+            >
+              <PhoneOff className="h-4 w-4 text-destructive" />
+            </Button>
           </div>
           {isAdmin ? (
             <div className="flex gap-2">

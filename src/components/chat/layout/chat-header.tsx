@@ -122,11 +122,15 @@ export function ChatHeader({
             size="sm"
             disabled={ringing}
             onClick={handleRing}
-            title="Ring client phone"
+            title={
+              chat.type === "group"
+                ? "Ring all clients in this group"
+                : "Ring client phone"
+            }
             className="rounded-full border-amber-500/50 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 h-8 px-3"
           >
             <BellRing className="h-3.5 w-3.5 mr-1" />
-            Ring
+            {chat.type === "group" ? "Ring Group" : "Ring"}
           </Button>
         )}
         <HeaderActions isAdmin={isAdmin} onToggleDetails={onToggleDetails} />

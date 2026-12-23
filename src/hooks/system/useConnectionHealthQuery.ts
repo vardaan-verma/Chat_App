@@ -5,7 +5,8 @@ export function useConnectionHealthQuery() {
   return useQuery({
     queryKey: ["connectionHealth"],
     queryFn: checkConnectionHealth,
-    staleTime: 5000,
-    refetchInterval: 5000,
+    staleTime: 25000,
+    refetchInterval: 30000,
+    retry: 2,
   });
 }
