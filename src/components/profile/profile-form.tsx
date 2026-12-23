@@ -14,7 +14,8 @@ import { resolveBackendAvatarUrl } from "@/lib/avatars";
 import { Badge, Button, Input, Label, UserAvatar } from "@/components/ui";
 import { AvatarCropDialog } from "@/components/profile/AvatarCropDialog";
 import { useI18n } from "@/context/I18nProvider";
-import { Camera, KeyRound, Loader2, RotateCcw } from "lucide-react";
+import { ANDROID_APK_DOWNLOAD_URL } from "@/config";
+import { Camera, Download, KeyRound, Loader2, RotateCcw, Smartphone } from "lucide-react";
 
 export function ProfileForm() {
   const user = useAppSelector((state) => state.user.user);
@@ -231,6 +232,28 @@ export function ProfileForm() {
           )}
         </Button>
       </form>
+
+      <div className="border-t pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <Smartphone className="h-5 w-5 text-primary shrink-0" />
+          <div>
+            <p className="text-sm font-semibold">InsureTalk Android App</p>
+            <p className="text-xs text-muted-foreground">
+              Download the latest Android APK directly to your phone.
+            </p>
+          </div>
+        </div>
+        <Button asChild size="sm" variant="outline" className="w-fit">
+          <a
+            href={ANDROID_APK_DOWNLOAD_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Download className="h-4 w-4 mr-1.5" />
+            Download APK
+          </a>
+        </Button>
+      </div>
     </div>
   );
 }

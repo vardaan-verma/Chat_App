@@ -8,7 +8,8 @@ import { menuItems } from "@/lib/navigation/menuItem";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { InsureTalkWordmark } from "@/components/InsureTalkWordmark";
-import { Languages, LogOut, Shield } from "lucide-react";
+import { Download, Languages, LogOut, Shield } from "lucide-react";
+import { ANDROID_APK_DOWNLOAD_URL } from "@/config";
 import { useAppDispatch, useAppSelector } from "@/hooks";
 import { clearAuth } from "@/lib/redux/slices/user-slice";
 import { TERMINATE_SOCKET } from "@/lib/redux/chatSocketActions";
@@ -120,6 +121,22 @@ function DesktopNav({ pathname }: { pathname: string }) {
             />
           </Link>
         )}
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="rounded-full"
+        >
+          <a
+            href={ANDROID_APK_DOWNLOAD_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Download Android App (APK)"
+          >
+            <Download className="mr-1 h-4 w-4" />
+            Get App
+          </a>
+        </Button>
         <Button
           variant="outline"
           size="sm"

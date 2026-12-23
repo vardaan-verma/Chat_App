@@ -1,5 +1,5 @@
 import io from "socket.io-client";
-import { getChatApiUrl } from "@/config";
+import { getSocketApiUrl } from "@/config";
 
 let socket: SocketIOClient.Socket | null = null;
 
@@ -17,7 +17,7 @@ export function initializeSocket(_token: string): SocketIOClient.Socket {
     socket = null;
   }
 
-  const apiUrl = getChatApiUrl();
+  const apiUrl = getSocketApiUrl();
   if (!apiUrl) {
     console.error("Chat API URL not defined");
     throw new Error("Chat API URL not defined");

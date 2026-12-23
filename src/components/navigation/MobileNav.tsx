@@ -1,6 +1,7 @@
 "use client";
 
-import { Languages, LogOut, Settings, Shield } from "lucide-react";
+import { Download, Languages, LogOut, Settings, Shield } from "lucide-react";
+import { ANDROID_APK_DOWNLOAD_URL } from "@/config";
 import { SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -93,6 +94,16 @@ function MobileNav({ pathname, setIsOpen }: MobileNavProps) {
               <span>{t.nav.admin}</span>
             </Link>
           )}
+          <a
+            href={ANDROID_APK_DOWNLOAD_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setIsOpen(false)}
+            className="flex items-center rounded-md px-3 py-2 text-sm font-medium text-primary transition-colors hover:bg-accent"
+          >
+            <Download className="mr-2 h-4 w-4" />
+            <span>Download Android App (APK)</span>
+          </a>
           <Button
             variant="outline"
             size="sm"

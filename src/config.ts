@@ -1,14 +1,20 @@
 const DEFAULT_BACKEND_PORT = "8000";
 
+export const ANDROID_APK_DOWNLOAD_URL =
+  "https://drive.google.com/uc?export=download&id=1pbVdrHSYghND65A54uOHiJPl_1NQz0AO";
+
 function isLocalhostHost(hostname: string): boolean {
   return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
 }
 
+function isPrivateLanHost(hostname: string): boolean {
+  return /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(hostname);
+}
+
 /**
- * Resolves the backend base URL dynamically for both localhost and LAN testing
- * without hardcoding any developer IP address.
+ * Resolves the direct backend origin (used for Socket.IO connections).
  */
-export function getChatApiUrl(): string {
+export function getSocketApiUrl(): string {
   const configured = process.env.NEXT_PUBLIC_CHAT_API_URL?.trim();
 
   if (typeof window !== "undefined") {
@@ -29,6 +35,28 @@ export function getChatApiUrl(): string {
   }
 
   return configured || `http://localhost:${DEFAULT_BACKEND_PORT}`;
+}
+
+/**
+ * Resolves the HTTP API base URL. On deployed HTTPS origins, returns "" so
+ * browser requests use same-origin `/api/v1/*` (proxied via Next.js rewrites),
+ * keeping session cookies first-party for iOS Safari / Chrome shortcuts.
+ */
+export function getChatApiUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_CHAT_API_URL?.trim();
+
+  if (typeof window !== "undefined") {
+    const currentHost = window.location.hostname;
+    if (
+      configured &&
+      !isLocalhostHost(currentHost) &&
+      !isPrivateLanHost(currentHost)
+    ) {
+      return "";
+    }
+  }
+
+  return getSocketApiUrl();
 }
 
 export const config = {

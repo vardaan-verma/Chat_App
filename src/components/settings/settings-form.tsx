@@ -21,7 +21,8 @@ import {
   notificationSwitches,
   privacySwitches,
 } from "@/lib/settings/options";
-import { config } from "@/config";
+import { ANDROID_APK_DOWNLOAD_URL, config } from "@/config";
+import { Download } from "lucide-react";
 import { useI18n } from "@/context/I18nProvider";
 import { logoutSession } from "@/services/auth/auth-operations";
 import { useRouter } from "next/navigation";
@@ -130,6 +131,24 @@ export function SettingsForm() {
           </SettingsCard>
         </TabsContent>
       </Tabs>
+      <div className="mt-4">
+        <SettingsCard
+          title="InsureTalk Android App"
+          description="Install the official Android app on your mobile device."
+          footer={null}
+        >
+          <Button asChild variant="outline" className="w-full sm:w-auto">
+            <a
+              href={ANDROID_APK_DOWNLOAD_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Download className="h-4 w-4 mr-2" />
+              Download Android APK
+            </a>
+          </Button>
+        </SettingsCard>
+      </div>
       <Button
         variant="destructive"
         className="w-full mt-4"
