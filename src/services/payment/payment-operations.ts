@@ -58,6 +58,31 @@ export interface ClientPaymentSummary {
   activeQr: PaymentQRCode | null;
   activeRequest: PaymentRecord | null;
   latestRequest: PaymentRecord | null;
+  recentPayments?: PaymentRecord[];
+  totalPendingAmount?: string;
+}
+
+export function buildUpiRedirectUrl(
+  upiLink?: string | null,
+  amountInr?: string | null,
+): string | null {
+  if (!upiLink) return null;
+  let raw = upiLink.trim();
+  if (!raw) return null;
+  if (/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z0-9.\-]{2,64}$/.test(raw)) {
+    raw = `upi://pay?pa=${raw}&pn=InsureTalk&cu=INR`;
+  }
+  if (
+    /^upi:\/\/pay/i.test(raw) &&
+    !/[?&]am=/i.test(raw) &&
+    amountInr &&
+    Number(amountInr) > 0
+  ) {
+    const sep = raw.includes("?") ? "&" : "?";
+    const cu = /[?&]cu=/i.test(raw) ? "" : "&cu=INR";
+    return `${raw}${sep}am=${encodeURIComponent(amountInr)}${cu}`;
+  }
+  return raw;
 }
 
 export function resolveQrImageUrl(qrId: string, version?: string): string {
@@ -92,11 +117,15 @@ export async function getMyPaymentHistory(
   limit = 10,
 ): Promise<{
   payments: PaymentRecord[];
+  activeQr?: PaymentQRCode | null;
+  totalPendingAmount?: string;
   pagination: { page: number; limit: number; total: number; hasMore: boolean };
 }> {
   const response = await api.get<
     ApiResponse<{
       payments: PaymentRecord[];
+      activeQr?: PaymentQRCode | null;
+      totalPendingAmount?: string;
       pagination: {
         page: number;
         limit: number;

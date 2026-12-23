@@ -878,8 +878,8 @@ export function AdminPaymentManager() {
                         </p>
                       )}
                       <p className="text-xs text-muted-foreground">
-                        Any existing pending payment for this client will be
-                        archived as Cancelled in history.
+                        This will assign a new pending payment card to the
+                        client.
                       </p>
                     </div>
                   ) : (

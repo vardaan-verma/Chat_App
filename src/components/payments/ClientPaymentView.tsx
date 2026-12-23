@@ -2,15 +2,18 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useAppSelector } from "@/hooks";
 import { queryKeys } from "@/lib/config";
 import {
+  buildUpiRedirectUrl,
   formatInr,
   getMyPaymentSummary,
   resolveQrImageUrl,
 } from "@/services/payment/payment-operations";
-import { MetallicPaymentCard } from "./MetallicPaymentCard";
+import { PaymentCardStack } from "./PaymentCardStack";
 import {
   Button,
   Card,
@@ -26,25 +29,21 @@ import {
   CheckCircle2,
   ExternalLink,
   IndianRupee,
-  MessageSquare,
   QrCode,
   ReceiptText,
   RefreshCw,
-  ShieldCheck,
 } from "lucide-react";
 
-function formatDateTime(value?: string | null): string {
+function formatDateTime(value: string | null): string {
   if (!value) return "—";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  return d.toLocaleString();
 }
 
 export function ClientPaymentView() {
   const user = useAppSelector((state) => state.user.user);
+  const router = useRouter();
   const [qrLoadError, setQrLoadError] = useState(false);
 
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
@@ -57,10 +56,27 @@ export function ClientPaymentView() {
 
   const activeQr = data?.activeQr ?? null;
   const activeRequest = data?.activeRequest ?? null;
-  const latestRequest = data?.latestRequest ?? null;
+  const recentPayments =
+    data?.recentPayments && data.recentPayments.length > 0
+      ? data.recentPayments
+      : activeRequest
+        ? [activeRequest]
+        : data?.latestRequest
+          ? [data.latestRequest]
+          : [];
+  const totalPendingAmount = data?.totalPendingAmount ?? "0.00";
+  const hasTotalPending = Number(totalPendingAmount) > 0;
+
+  const singleUpiUrl = buildUpiRedirectUrl(
+    activeQr?.upiLink,
+    activeRequest?.amountInr,
+  );
+  const totalUpiUrl = hasTotalPending
+    ? buildUpiRedirectUrl(activeQr?.upiLink, totalPendingAmount)
+    : null;
 
   return (
-    <div className="max-w-4xl mx-auto p-4 md:p-6 space-y-6">
+    <div className="max-w-5xl mx-auto p-4 md:p-6 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
@@ -83,28 +99,26 @@ export function ClientPaymentView() {
             />
             Refresh
           </Button>
-          <Link href="/profile?tab=payments">
+          <Link href="/payments/all">
             <Button variant="outline" size="sm">
               <ReceiptText className="h-4 w-4 mr-1.5" />
-              Payment History
+              View All Payments
             </Button>
           </Link>
         </div>
       </div>
 
       {user?.role === "ADMIN" && (
-        <Card className="border-primary/40 bg-primary/5">
+        <Card className="border-primary/30 bg-primary/5">
           <CardContent className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 text-sm">
-              <ShieldCheck className="h-5 w-5 text-primary shrink-0" />
-              <span>
-                You are signed in as Administrator. Manage QR codes, assign
-                client amounts, and approve payments from the Admin Dashboard.
-              </span>
-            </div>
+            <p className="text-sm">
+              You are signed in as <strong>Administrator</strong>. Manage QR
+              codes, assign client payment amounts, and approve payments in the
+              Admin Dashboard.
+            </p>
             <Link href="/admin?tab=payments">
               <Button size="sm">
-                Open Admin Payments
+                Open Payment Management
                 <ArrowRight className="h-4 w-4 ml-1.5" />
               </Button>
             </Link>
@@ -130,41 +144,38 @@ export function ClientPaymentView() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-          {/* Assigned payment card */}
-          <Card className="w-full">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* 5-Card Cascading Metallic Stack */}
+          <Card className="w-full lg:col-span-7 overflow-visible">
             <CardHeader>
               <CardTitle className="text-lg">Your Payment Status</CardTitle>
               <CardDescription>
-                Amounts are assigned and verified manually by the administrator.
+                Your 5 most recent assigned payments. Swipe or tap any card to
+                inspect.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              {activeRequest ? (
-                <MetallicPaymentCard
-                  status="PENDING"
-                  amountLabel={formatInr(activeRequest.amountInr)}
-                  headerSubtitle="Assigned Premium"
-                  statusLabel="Pending"
-                  assignedDate={formatDateTime(activeRequest.createdAt)}
-                  datePaid="Not yet paid"
-                  infoText={
-                    activeRequest.remarks
-                      ? `Remarks: ${activeRequest.remarks}`
-                      : "Scan the QR code or tap Pay Now, then message your administrator to confirm."
-                  }
-                  footer={
-                    <Link href="/chats" className="block w-full">
-                      <Button
-                        className="w-full h-11 rounded-full bg-white text-[#0F1B2D] hover:bg-white/90 font-semibold"
-                        size="sm"
-                      >
-                        <MessageSquare className="h-4 w-4 mr-1.5" />
-                        Message Administrator
+            <CardContent className="space-y-4 overflow-visible">
+              {recentPayments.length > 0 ? (
+                <>
+                  <PaymentCardStack
+                    records={recentPayments}
+                    activeQr={activeQr}
+                    onViewReceipt={() => router.push("/payments/all")}
+                    onPayNowUnavailable={() =>
+                      toast.info(
+                        "Scan the QR code on the right using your UPI app to pay.",
+                      )
+                    }
+                  />
+                  <div className="pt-2 flex justify-center">
+                    <Link href="/payments/all">
+                      <Button variant="outline" className="rounded-full">
+                        <ReceiptText className="h-4 w-4 mr-2" />
+                        View All Payments
                       </Button>
                     </Link>
-                  }
-                />
+                  </div>
+                </>
               ) : (
                 <div className="space-y-4">
                   <div
@@ -176,35 +187,10 @@ export function ClientPaymentView() {
                       No payment has currently been assigned to your account.
                     </p>
                   </div>
-
-                  {latestRequest && (
-                    <MetallicPaymentCard
-                      status={latestRequest.status}
-                      amountLabel={formatInr(latestRequest.amountInr)}
-                      headerSubtitle={
-                        latestRequest.qrLabel || "Latest Payment"
-                      }
-                      statusLabel={
-                        latestRequest.status === "PAID" ? "Paid" : "Cancelled"
-                      }
-                      assignedDate={formatDateTime(latestRequest.createdAt)}
-                      datePaid={
-                        latestRequest.status === "PAID"
-                          ? formatDateTime(latestRequest.approvedAt)
-                          : "Cancelled"
-                      }
-                      infoText={
-                        latestRequest.status === "PAID"
-                          ? `Verified by your administrator on ${formatDateTime(latestRequest.approvedAt)}.`
-                          : `Cancelled on ${formatDateTime(latestRequest.cancelledAt)}.`
-                      }
-                    />
-                  )}
-
-                  <Link href="/profile?tab=payments" className="inline-block">
+                  <Link href="/payments/all" className="inline-block">
                     <Button variant="outline" size="sm" className="rounded-full">
                       <ReceiptText className="h-4 w-4 mr-1.5" />
-                      View Payment History
+                      View All Payments
                     </Button>
                   </Link>
                 </div>
@@ -213,20 +199,20 @@ export function ClientPaymentView() {
           </Card>
 
           {/* Active QR code card */}
-          <Card className="w-full">
+          <Card className="w-full lg:col-span-5">
             <CardHeader>
               <CardTitle className="text-lg flex items-center gap-2">
                 <QrCode className="h-5 w-5 text-primary" />
                 Active Payment QR Code
               </CardTitle>
               <CardDescription>
-                Scan this official QR code to make your payment.
+                Scan this official QR code or tap Pay to launch your UPI app.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {activeQr ? (
                 <div className="flex flex-col items-center space-y-3">
-                  <div className="w-full max-w-[280px] aspect-square rounded-xl border bg-white p-3 flex items-center justify-center overflow-hidden shadow-xs">
+                  <div className="w-full max-w-[260px] aspect-square rounded-xl border bg-white p-3 flex items-center justify-center overflow-hidden shadow-xs">
                     {!qrLoadError ? (
                       <img
                         src={resolveQrImageUrl(activeQr.id, activeQr.updatedAt)}
@@ -252,41 +238,36 @@ export function ClientPaymentView() {
                       </div>
                     )}
                   </div>
-                  {activeQr.upiLink ? (
+
+                  {singleUpiUrl && (
                     <Button
                       asChild
                       size="lg"
-                      className="w-full max-w-[280px] rounded-full font-semibold shadow-sm"
+                      className="w-full max-w-[260px] rounded-full font-semibold shadow-sm"
                       data-testid="pay-now-upi-btn"
                     >
-                      <a
-                        href={(() => {
-                          let raw = activeQr.upiLink!.trim();
-                          if (
-                            /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z0-9.\-]{2,64}$/.test(
-                              raw,
-                            )
-                          ) {
-                            raw = `upi://pay?pa=${raw}&pn=InsureTalk&cu=INR`;
-                          }
-                          if (
-                            /^upi:\/\/pay/i.test(raw) &&
-                            !/[?&]am=/i.test(raw) &&
-                            activeRequest?.status === "PENDING" &&
-                            Number(activeRequest.amountInr) > 0
-                          ) {
-                            const sep = raw.includes("?") ? "&" : "?";
-                            const cu = /[?&]cu=/i.test(raw) ? "" : "&cu=INR";
-                            return `${raw}${sep}am=${encodeURIComponent(activeRequest.amountInr)}${cu}`;
-                          }
-                          return raw;
-                        })()}
-                      >
+                      <a href={singleUpiUrl}>
                         <ExternalLink className="h-4 w-4 mr-2" />
                         Pay Now
                       </a>
                     </Button>
-                  ) : null}
+                  )}
+
+                  {totalUpiUrl && (
+                    <Button
+                      asChild
+                      size="lg"
+                      variant="secondary"
+                      className="w-full max-w-[260px] rounded-full font-semibold shadow-sm"
+                      data-testid="pay-total-upi-btn"
+                    >
+                      <a href={totalUpiUrl}>
+                        <IndianRupee className="h-4 w-4 mr-1.5" />
+                        Pay Total Amount ({formatInr(totalPendingAmount)})
+                      </a>
+                    </Button>
+                  )}
+
                   <p className="text-xs text-muted-foreground text-center">
                     Updated {formatDateTime(activeQr.updatedAt)}
                   </p>
