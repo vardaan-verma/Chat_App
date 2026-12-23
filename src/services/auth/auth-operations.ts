@@ -54,3 +54,14 @@ export async function deleteMyProfileAvatar(): Promise<{ user: BackendUser }> {
   );
   return handleApiResponse<{ user: BackendUser }>(response);
 }
+
+export async function changeMyPassword(payload: {
+  currentPassword: string;
+  newPassword: string;
+}): Promise<void> {
+  const response = await api.post<ApiResponse<null>>(
+    "/auth/change-password",
+    payload,
+  );
+  handleApiResponse<null>(response);
+}
