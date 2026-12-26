@@ -215,14 +215,14 @@
 
 /* Chat Thread Wallpaper */
 .insuretalk-chat-bg {
-  background-image: url("/images/chat_bg_light.webp");
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
+  background-image: url("/images/chat_bg_light.jpg");
+  background-size: 420px 420px;
+  background-position: top left;
+  background-repeat: repeat;
 }
 
 .dark .insuretalk-chat-bg {
-  background-image: url("/images/chat_bg_dark.webp");
+  background-image: url("/images/chat_bg_dark.jpg");
 }
 
 /* Floating Insurance Doodles */
