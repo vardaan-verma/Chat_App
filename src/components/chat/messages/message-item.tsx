@@ -239,7 +239,7 @@ export function MessageItem({
                 {message.content && (
                   <div
                     className={cn(
-                      "relative px-3.5 py-2 group shadow-xs",
+                      "relative px-3.5 py-2 group shadow-[0_2px_10px_rgba(15,27,45,0.16)] dark:shadow-[0_0_12px_rgba(79,209,230,0.24)]",
                       isOwn
                         ? "bg-[#0F2342] dark:bg-[#2B5EA8] text-white rounded-xl rounded-br-xs"
                         : "bg-[#E9F0F6] dark:bg-[#1A2538] text-[#0F1B2D] dark:text-[#E6EDF7] rounded-xl rounded-bl-xs",
