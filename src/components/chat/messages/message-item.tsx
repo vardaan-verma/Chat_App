@@ -241,7 +241,7 @@ export function MessageItem({
                     className={cn(
                       "relative px-3.5 py-2 group shadow-xs",
                       isOwn
-                        ? "bg-[#162E54] dark:bg-[#173664] text-white rounded-xl rounded-br-xs"
+                        ? "bg-[#0F2342] dark:bg-[#2B5EA8] text-white rounded-xl rounded-br-xs"
                         : "bg-[#E9F0F6] dark:bg-[#1A2538] text-[#0F1B2D] dark:text-[#E6EDF7] rounded-xl rounded-bl-xs",
                     )}
                   >
