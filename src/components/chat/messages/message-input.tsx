@@ -17,6 +17,7 @@ import {
   useTypingIndicator,
 } from "@/hooks";
 import { setReplyMessage } from "@/lib/redux/slices/current-chat-slice";
+import { ImageCropDownloadDialog } from "../attachments/ImageCropDownloadDialog";
 import {
   Button,
   Popover,
@@ -49,6 +50,14 @@ const BLOCKED_EXTENSIONS = new Set([
   ".svg",
 ]);
 
+function isCroppableImageFile(file: File): boolean {
+  const mime = (file.type || "").toLowerCase();
+  if (mime === "image/jpeg" || mime === "image/jpg" || mime === "image/png") {
+    return true;
+  }
+  return /\.(jpe?g|png)$/i.test(file.name || "");
+}
+
 function generateClientMessageId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
@@ -79,6 +88,18 @@ export function MessageInput({ participants }: MessageInputProps) {
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [failedPayload, setFailedPayload] =
     useState<PendingDraftPayload | null>(null);
+  const [pasteCropTarget, setPasteCropTarget] = useState<{
+    url: string;
+    fileName: string;
+  } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pasteCropTarget?.url) {
+        URL.revokeObjectURL(pasteCropTarget.url);
+      }
+    };
+  }, [pasteCropTarget]);
 
   const activeClientMsgIdRef = useRef<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -279,6 +300,36 @@ export function MessageInput({ participants }: MessageInputProps) {
     [message, chat?._id],
   );
 
+  const processClipboardFiles = useCallback(
+    (files: File[]) => {
+      if (files.length === 0) return;
+      const croppableImages = files.filter(isCroppableImageFile);
+      const otherFiles = files.filter((f) => !isCroppableImageFile(f));
+
+      if (otherFiles.length > 0) {
+        handleFileSelect(otherFiles);
+        toast.success(
+          otherFiles.length === 1
+            ? `Attached "${otherFiles[0].name || "pasted file"}"`
+            : `Attached ${otherFiles.length} pasted files`,
+        );
+      }
+
+      if (croppableImages.length > 0) {
+        const firstImg = croppableImages[0];
+        const previewUrl = URL.createObjectURL(firstImg);
+        setPasteCropTarget({
+          url: previewUrl,
+          fileName: firstImg.name || "pasted-image.png",
+        });
+        if (croppableImages.length > 1) {
+          handleFileSelect(croppableImages.slice(1));
+        }
+      }
+    },
+    [handleFileSelect],
+  );
+
   // Allow pasting images/files directly inside the focused chat textarea
   const handleTextareaPaste = useCallback(
     (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
@@ -286,15 +337,10 @@ export function MessageInput({ participants }: MessageInputProps) {
       const files = Array.from(e.clipboardData?.files ?? []);
       if (files.length > 0) {
         e.preventDefault();
-        handleFileSelect(files);
-        toast.success(
-          files.length === 1
-            ? `Attached "${files[0].name || "pasted image"}"`
-            : `Attached ${files.length} pasted files`,
-        );
+        processClipboardFiles(files);
       }
     },
-    [isSending, handleFileSelect],
+    [isSending, processClipboardFiles],
   );
 
   // Capture Ctrl+V / Cmd+V anywhere on the chat page when no input/dialog is focused
@@ -324,12 +370,7 @@ export function MessageInput({ participants }: MessageInputProps) {
       e.preventDefault();
 
       if (files.length > 0) {
-        handleFileSelect(files);
-        toast.success(
-          files.length === 1
-            ? `Attached "${files[0].name || "pasted image"}"`
-            : `Attached ${files.length} pasted files`,
-        );
+        processClipboardFiles(files);
       }
 
       if (pastedText) {
@@ -337,7 +378,7 @@ export function MessageInput({ participants }: MessageInputProps) {
           const next = prev ? `${prev}${pastedText}` : pastedText;
           draftsByChat.set(chat._id, {
             text: next,
-            files: [...attachments, ...files],
+            files: attachments,
           });
           return next;
         });
@@ -346,14 +387,16 @@ export function MessageInput({ participants }: MessageInputProps) {
         }
       }
 
-      requestAnimationFrame(() => {
-        const ta = textareaRef.current;
-        if (ta) {
-          ta.focus();
-          const len = ta.value.length;
-          ta.setSelectionRange(len, len);
-        }
-      });
+      if (!files.some(isCroppableImageFile)) {
+        requestAnimationFrame(() => {
+          const ta = textareaRef.current;
+          if (ta) {
+            ta.focus();
+            const len = ta.value.length;
+            ta.setSelectionRange(len, len);
+          }
+        });
+      }
     };
 
     window.addEventListener("paste", handleGlobalPaste);
@@ -362,7 +405,7 @@ export function MessageInput({ participants }: MessageInputProps) {
     chat?._id,
     isSending,
     attachments,
-    handleFileSelect,
+    processClipboardFiles,
     isSocketConnected,
     handleLocalUserTyping,
   ]);
@@ -572,6 +615,18 @@ export function MessageInput({ participants }: MessageInputProps) {
           </Button>
         </div>
       </form>
+      {pasteCropTarget && (
+        <ImageCropDownloadDialog
+          open={Boolean(pasteCropTarget)}
+          onOpenChange={(open) => {
+            if (!open) setPasteCropTarget(null);
+          }}
+          imageUrl={pasteCropTarget.url}
+          fileName={pasteCropTarget.fileName}
+          mode="attach"
+          onCropComplete={(croppedFile) => handleFileSelect([croppedFile])}
+        />
+      )}
     </div>
   );
 }

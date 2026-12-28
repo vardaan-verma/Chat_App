@@ -98,6 +98,21 @@ function MobileNav({ pathname, setIsOpen }: MobileNavProps) {
               <span>Work Portal</span>
             </Link>
           )}
+          {user?.role === "CLIENT" && (
+            <Link
+              href="/my-works"
+              onClick={() => setIsOpen(false)}
+              className={cn(
+                "flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-accent",
+                pathname === "/my-works"
+                  ? "bg-accent text-accent-foreground"
+                  : "text-muted-foreground",
+              )}
+            >
+              <BriefcaseBusiness className="mr-2 h-4 w-4" />
+              <span>My Works</span>
+            </Link>
+          )}
           {user?.role === "ADMIN" && (
             <>
               <Link

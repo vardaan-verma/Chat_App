@@ -461,7 +461,9 @@ export function AdminTodayWorkManager() {
                         }
                       >
                         <IndianRupee className="mr-0.5 h-3 w-3" />
-                        {w.isPaid ? "Paid" : "Unpaid"}
+                        {w.isPaid
+                          ? `Paid (UPI ${formatInr(w.upiAmountInr)} · Cash ${formatInr(w.cashAmountInr)})`
+                          : "Unpaid"}
                       </Badge>
                       <span className="font-extrabold tabular-nums">
                         {formatInr(w.amountInr)}
@@ -509,10 +511,18 @@ export function AdminTodayWorkManager() {
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">
-                      Offline ({emp.offlineCount}) Collected
+                      UPI Received ({emp.offlineUpiCount})
+                    </p>
+                    <p className="font-bold tabular-nums text-cyan-600 dark:text-cyan-400">
+                      {formatInr(emp.offlineUpiTotalInr)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">
+                      Cash In Hand (Possessed)
                     </p>
                     <p className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-                      {formatInr(emp.offlinePaidTotalInr)}
+                      {formatInr(emp.offlineCashTotalInr)}
                     </p>
                   </div>
                 </CardContent>

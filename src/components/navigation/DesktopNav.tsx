@@ -45,6 +45,9 @@ function DesktopNav({ pathname }: { pathname: string }) {
     ...(user?.role === "EMPLOYEE"
       ? [{ href: "/work", label: "Work Portal", icon: BriefcaseBusiness }]
       : []),
+    ...(user?.role === "CLIENT"
+      ? [{ href: "/my-works", label: "My Works", icon: BriefcaseBusiness }]
+      : []),
     ...(user?.role === "ADMIN"
       ? [
           {

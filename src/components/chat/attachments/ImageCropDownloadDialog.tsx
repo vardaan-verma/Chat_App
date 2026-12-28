@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Crop, Download, Loader2, RotateCcw } from "lucide-react";
+import { Check, Crop, Download, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import {
   Button,
@@ -17,6 +17,8 @@ interface ImageCropDownloadDialogProps {
   onOpenChange: (open: boolean) => void;
   imageUrl: string;
   fileName: string;
+  mode?: "download" | "attach";
+  onCropComplete?: (croppedFile: File) => void;
 }
 
 interface NormRect {
@@ -33,6 +35,8 @@ export function ImageCropDownloadDialog({
   onOpenChange,
   imageUrl,
   fileName,
+  mode = "download",
+  onCropComplete,
 }: ImageCropDownloadDialogProps) {
   const [crop, setCrop] = useState<NormRect>({
     left: 0.08,
@@ -143,6 +147,15 @@ export function ImageCropDownloadDialog({
       );
       if (!blob) throw new Error("Failed to export cropped image");
 
+      if (mode === "attach" && onCropComplete) {
+        const safeName = fileName || (isJpeg ? "pasted.jpg" : "pasted.png");
+        const croppedFile = new File([blob], safeName, { type: mime });
+        onCropComplete(croppedFile);
+        onOpenChange(false);
+        toast.success("Cropped image attached.");
+        return;
+      }
+
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = blobUrl;
@@ -167,7 +180,9 @@ export function ImageCropDownloadDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Crop className="h-4 w-4" />
-            Crop &amp; Download Image
+            {mode === "attach"
+              ? "Crop Pasted Image Before Attaching"
+              : "Crop & Download Image"}
           </DialogTitle>
         </DialogHeader>
 
@@ -242,10 +257,12 @@ export function ImageCropDownloadDialog({
           >
             {downloading ? (
               <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+            ) : mode === "attach" ? (
+              <Check className="h-4 w-4 mr-1.5" />
             ) : (
               <Download className="h-4 w-4 mr-1.5" />
             )}
-            Download Cropped Image
+            {mode === "attach" ? "Attach Cropped Image" : "Download Cropped Image"}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -114,7 +114,7 @@ export function ChatSidebar() {
     setSelectedIds([]);
     setGroupTitle("");
     try {
-      const res = await listClients();
+      const res = await listClients(undefined, "ALL");
       setClients(res.users.filter((u) => u.status === "ACTIVE"));
     } catch {
       toast.error("Failed to load active clients.");
@@ -325,6 +325,11 @@ export function ChatSidebar() {
                     {client.displayName && (
                       <span className="text-xs text-muted-foreground">
                         ({client.displayName})
+                      </span>
+                    )}
+                    {client.role === "EMPLOYEE" && (
+                      <span className="ml-auto rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                        Employee
                       </span>
                     )}
                   </label>

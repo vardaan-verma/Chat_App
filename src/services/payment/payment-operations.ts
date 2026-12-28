@@ -106,6 +106,14 @@ export function formatInr(amount: string | number): string {
 
 // ==================== CLIENT ENDPOINTS ====================
 
+export async function getActiveQrCode(): Promise<PaymentQRCode | null> {
+  const response =
+    await api.get<ApiResponse<{ qrCode: PaymentQRCode | null }>>(
+      "/payments/active-qr",
+    );
+  return handleApiResponse(response).qrCode;
+}
+
 export async function getMyPaymentSummary(): Promise<ClientPaymentSummary> {
   const response =
     await api.get<ApiResponse<ClientPaymentSummary>>("/payments/my");

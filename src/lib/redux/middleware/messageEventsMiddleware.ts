@@ -1,4 +1,5 @@
 import type { Middleware } from "@reduxjs/toolkit";
+import { toast } from "sonner";
 import {
   INITIALIZE_SOCKET,
   TERMINATE_SOCKET,
@@ -631,6 +632,25 @@ export const messageEventsMiddleware: Middleware =
             queryClient?.invalidateQueries({ queryKey: queryKeys.chats.all });
             queryClient?.invalidateQueries({ queryKey: ["messages"] });
             queryClient?.invalidateQueries({ queryKey: ["admin"] });
+          },
+        );
+
+        socket.on(
+          "workUpdated",
+          (payload: {
+            eventType?: string;
+            work?: {
+              customerName?: string;
+              vehicleNumber?: string;
+              services?: string[];
+              amountInr?: number;
+            };
+          }) => {
+            if (payload?.eventType === "WORK_COMPLETED" && payload.work) {
+              toast.success(
+                `Work Completed: ${payload.work.vehicleNumber || ""} (${payload.work.customerName || "Work"}) — ₹${payload.work.amountInr ?? ""}`,
+              );
+            }
           },
         );
       }

@@ -85,7 +85,7 @@ export function ChatDetails({ onClose, chat }: ChatDetailsProps) {
   const openAddMembers = async () => {
     setShowAdd((prev) => !prev);
     try {
-      const res = await listClients();
+      const res = await listClients(undefined, "ALL");
       const existingIds = new Set(chat.participants.map((p) => p.userId));
       setAvailableClients(
         res.users.filter((u) => u.status === "ACTIVE" && !existingIds.has(u.id)),
@@ -236,6 +236,7 @@ export function ChatDetails({ onClose, chat }: ChatDetailsProps) {
                         />
                         <span className="truncate">
                           {client.displayName || client.userId}
+                          {client.role === "EMPLOYEE" ? " (Employee)" : ""}
                         </span>
                       </div>
                       <Button

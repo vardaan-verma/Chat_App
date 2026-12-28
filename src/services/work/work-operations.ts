@@ -23,6 +23,7 @@ export interface WorkClientOption {
 
 export interface WorkLogRecord {
   id: string;
+  batchId?: string | null;
   mode: WorkMode;
   status: WorkStatus;
   employeeId: string;
@@ -39,6 +40,8 @@ export interface WorkLogRecord {
   services: string[];
   otherServiceNote: string | null;
   amountInr: number;
+  upiAmountInr: number;
+  cashAmountInr: number;
   isPaid: boolean;
   paidAt: string | null;
   paymentRequestId: string | null;
@@ -73,6 +76,9 @@ export interface EmployeeWorkSummary {
   onlineDoneCount: number;
   onlinePendingCount: number;
   offlineCount: number;
+  offlineUpiCount: number;
+  offlineUpiTotalInr: number;
+  offlineCashTotalInr: number;
   onlineTotalInr: number;
   offlinePaidTotalInr: number;
 }
@@ -82,6 +88,17 @@ export interface AdminTodayWorksResponse {
   onlineByClient: ClientTodayWorkGroup[];
   offlineWorks: WorkLogRecord[];
   employeeSummary: EmployeeWorkSummary[];
+}
+
+export interface RegisterWorkItemInput {
+  service: string;
+  otherServiceNote?: string;
+  customerName: string;
+  vehicleNumber: string;
+  customerContact: string;
+  amountInr?: number;
+  upiAmountInr?: number;
+  cashAmountInr?: number;
 }
 
 export async function listWorkClients(): Promise<WorkClientOption[]> {
@@ -94,20 +111,26 @@ export async function listWorkClients(): Promise<WorkClientOption[]> {
 export async function registerWork(payload: {
   mode: WorkMode;
   clientId?: string;
-  customerName: string;
-  vehicleNumber: string;
-  customerContact: string;
-  services: string[];
-  otherServiceNote?: string;
-  amountInr: number;
   markDone?: boolean;
   isPaid?: boolean;
-}): Promise<WorkLogRecord> {
-  const res = await api.post<ApiResponse<{ work: WorkLogRecord }>>(
-    "/works",
-    payload,
-  );
-  return handleApiResponse(res).work;
+  items?: RegisterWorkItemInput[];
+  customerName?: string;
+  vehicleNumber?: string;
+  customerContact?: string;
+  services?: string[];
+  otherServiceNote?: string;
+  amountInr?: number;
+  upiAmountInr?: number;
+  cashAmountInr?: number;
+}): Promise<{ work: WorkLogRecord; works: WorkLogRecord[] }> {
+  const res = await api.post<
+    ApiResponse<{ work: WorkLogRecord; works?: WorkLogRecord[] }>
+  >("/works", payload);
+  const data = handleApiResponse(res);
+  return {
+    work: data.work,
+    works: data.works ?? [data.work],
+  };
 }
 
 export async function listMyWorks(params?: {
@@ -122,6 +145,17 @@ export async function listMyWorks(params?: {
   return handleApiResponse(res).works;
 }
 
+export async function listClientWorks(params?: {
+  status?: WorkStatus;
+  date?: string;
+}): Promise<WorkLogRecord[]> {
+  const res = await api.get<ApiResponse<{ works: WorkLogRecord[] }>>(
+    "/works/client/my",
+    params ? { params } : undefined,
+  );
+  return handleApiResponse(res).works;
+}
+
 export async function markWorkDone(workId: string): Promise<WorkLogRecord> {
   const res = await api.patch<ApiResponse<{ work: WorkLogRecord }>>(
     `/works/${workId}/done`,
@@ -131,11 +165,11 @@ export async function markWorkDone(workId: string): Promise<WorkLogRecord> {
 
 export async function markOfflineWorkPaid(
   workId: string,
-  amountInr?: number,
+  payload: { amountInr?: number; upiAmountInr?: number; cashAmountInr?: number },
 ): Promise<WorkLogRecord> {
   const res = await api.patch<ApiResponse<{ work: WorkLogRecord }>>(
     `/works/${workId}/offline-payment`,
-    amountInr !== undefined ? { amountInr } : {},
+    payload,
   );
   return handleApiResponse(res).work;
 }
