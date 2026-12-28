@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useAppSelector } from "@/hooks";
 import { PangongPixelFooter } from "@/components/PangongPixelFooter";
 import { CreateAccountCard } from "@/components/admin/CreateAccountCard";
+import { WorkExcelExportBar } from "@/components/work/WorkExcelExportBar";
 import {
   AdminCredentials,
   createAdmin,
@@ -300,6 +301,17 @@ export default function SuperAdminPage() {
             </CardContent>
           </Card>
         )}
+
+        {/* Excel Export Across All Admins & Employees */}
+        <WorkExcelExportBar
+          endpoint="/super-admin/works/export"
+          title="Download All Customers & Jobs Report (Excel)"
+          description="Select a timeline to download an Excel workbook with Customer Summary (contacts, services, total amounts) and All Jobs across all admins and employees."
+          adminOptions={admins.map((a) => ({
+            id: a.id,
+            label: `${a.displayName || a.userId} (@${a.userId})`,
+          }))}
+        />
 
         {/* Allocate New Admin (reuses CreateAccountCard flow) */}
         <CreateAccountCard

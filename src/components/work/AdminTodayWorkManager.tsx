@@ -9,6 +9,7 @@ import {
   getAdminTodayWorks,
 } from "@/services/work/work-operations";
 import { formatInr } from "@/services/payment/payment-operations";
+import { WorkExcelExportBar } from "@/components/work/WorkExcelExportBar";
 import {
   Badge,
   Button,
@@ -273,6 +274,12 @@ export function AdminTodayWorkManager() {
           </div>
         </CardContent>
       </Card>
+
+      <WorkExcelExportBar
+        endpoint="/works/admin/export"
+        title="Download Jobs Report (Excel)"
+        description="Select a date range to download all completed online & offline jobs across all your employees."
+      />
 
       {loading ? (
         <Card>
