@@ -17,7 +17,7 @@ export interface BackendMember {
   displayName: string | null;
   avatarId?: string | null;
   avatarUrl?: string | null;
-  userRole: "ADMIN" | "CLIENT";
+  userRole: "ADMIN" | "EMPLOYEE" | "CLIENT";
   status: "ACTIVE" | "SUSPENDED";
   memberRole: "ADMIN" | "MEMBER";
   joinedAt: string;
@@ -39,7 +39,7 @@ export interface BackendMessage {
     displayName: string;
     avatarId?: string | null;
     avatarUrl?: string | null;
-    role: "ADMIN" | "CLIENT";
+    role: "ADMIN" | "EMPLOYEE" | "CLIENT";
   };
   readBy?: Array<{ userId: string; readAt: string }>;
   attachments?: BackendAttachment[];

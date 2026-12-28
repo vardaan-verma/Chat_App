@@ -1,0 +1,164 @@
+import { api, handleApiResponse } from "../api-client";
+import { ApiResponse } from "@/types";
+import type { PaymentRecord } from "../payment/payment-operations";
+
+export const WORK_SERVICES = [
+  "Insurance",
+  "PUC Certificate",
+  "Phone Number Update",
+  "Others",
+] as const;
+
+export type WorkServiceOption = (typeof WORK_SERVICES)[number];
+export type WorkMode = "ONLINE" | "OFFLINE";
+export type WorkStatus = "PENDING" | "DONE";
+
+export interface WorkClientOption {
+  id: string;
+  userId: string;
+  displayName: string | null;
+  avatarId?: string | null;
+  avatarUrl?: string | null;
+}
+
+export interface WorkLogRecord {
+  id: string;
+  mode: WorkMode;
+  status: WorkStatus;
+  employeeId: string;
+  employeeUserId: string;
+  employeeName: string;
+  clientId: string | null;
+  clientUserId: string | null;
+  clientName: string | null;
+  clientAvatarId?: string | null;
+  clientAvatarUrl?: string | null;
+  customerName: string;
+  vehicleNumber: string;
+  customerContact: string;
+  services: string[];
+  otherServiceNote: string | null;
+  amountInr: number;
+  isPaid: boolean;
+  paidAt: string | null;
+  paymentRequestId: string | null;
+  paymentStatus: "PENDING" | "PAID" | "CANCELLED" | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ClientTodayWorkGroup {
+  clientId: string;
+  clientUserId: string;
+  clientName: string;
+  clientAvatarId: string | null;
+  clientAvatarUrl: string | null;
+  totalWorksCount: number;
+  doneCount: number;
+  pendingCount: number;
+  unbilledDoneCount: number;
+  unbilledTotalAmountInr: number;
+  billedTotalAmountInr: number;
+  totalAmountInr: number;
+  latestAt: string;
+  works: WorkLogRecord[];
+}
+
+export interface EmployeeWorkSummary {
+  employeeId: string;
+  employeeUserId: string;
+  employeeName: string;
+  clientsServedCount: number;
+  onlineDoneCount: number;
+  onlinePendingCount: number;
+  offlineCount: number;
+  onlineTotalInr: number;
+  offlinePaidTotalInr: number;
+}
+
+export interface AdminTodayWorksResponse {
+  date: string;
+  onlineByClient: ClientTodayWorkGroup[];
+  offlineWorks: WorkLogRecord[];
+  employeeSummary: EmployeeWorkSummary[];
+}
+
+export async function listWorkClients(): Promise<WorkClientOption[]> {
+  const res = await api.get<ApiResponse<{ clients: WorkClientOption[] }>>(
+    "/works/clients",
+  );
+  return handleApiResponse(res).clients;
+}
+
+export async function registerWork(payload: {
+  mode: WorkMode;
+  clientId?: string;
+  customerName: string;
+  vehicleNumber: string;
+  customerContact: string;
+  services: string[];
+  otherServiceNote?: string;
+  amountInr: number;
+  markDone?: boolean;
+  isPaid?: boolean;
+}): Promise<WorkLogRecord> {
+  const res = await api.post<ApiResponse<{ work: WorkLogRecord }>>(
+    "/works",
+    payload,
+  );
+  return handleApiResponse(res).work;
+}
+
+export async function listMyWorks(params?: {
+  mode?: WorkMode;
+  status?: WorkStatus;
+  date?: string;
+}): Promise<WorkLogRecord[]> {
+  const res = await api.get<ApiResponse<{ works: WorkLogRecord[] }>>(
+    "/works/my",
+    params ? { params } : undefined,
+  );
+  return handleApiResponse(res).works;
+}
+
+export async function markWorkDone(workId: string): Promise<WorkLogRecord> {
+  const res = await api.patch<ApiResponse<{ work: WorkLogRecord }>>(
+    `/works/${workId}/done`,
+  );
+  return handleApiResponse(res).work;
+}
+
+export async function markOfflineWorkPaid(
+  workId: string,
+  amountInr?: number,
+): Promise<WorkLogRecord> {
+  const res = await api.patch<ApiResponse<{ work: WorkLogRecord }>>(
+    `/works/${workId}/offline-payment`,
+    amountInr !== undefined ? { amountInr } : {},
+  );
+  return handleApiResponse(res).work;
+}
+
+export async function getAdminTodayWorks(params?: {
+  date?: string;
+  employeeId?: string;
+}): Promise<AdminTodayWorksResponse> {
+  const res = await api.get<ApiResponse<AdminTodayWorksResponse>>(
+    "/works/admin/today",
+    params ? { params } : undefined,
+  );
+  return handleApiResponse(res);
+}
+
+export async function askPaymentForClientWorks(payload: {
+  clientId: string;
+  workIds?: string[];
+  date?: string;
+  remarks?: string;
+}): Promise<{ payment: PaymentRecord; billedWorksCount: number }> {
+  const res = await api.post<
+    ApiResponse<{ payment: PaymentRecord; billedWorksCount: number }>
+  >("/works/admin/ask-payment", payload);
+  return handleApiResponse(res);
+}

@@ -8,7 +8,7 @@ import { menuItems } from "@/lib/navigation/menuItem";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { InsureTalkWordmark } from "@/components/InsureTalkWordmark";
-import { Download, Languages, LogOut, Shield } from "lucide-react";
+import { BriefcaseBusiness, ClipboardCheck, Download, Languages, LogOut, Shield } from "lucide-react";
 import { ANDROID_APK_DOWNLOAD_URL } from "@/config";
 import { useAppDispatch, useAppSelector } from "@/hooks";
 import { clearAuth } from "@/lib/redux/slices/user-slice";
@@ -32,14 +32,28 @@ function DesktopNav({ pathname }: { pathname: string }) {
     "/settings": t.nav.settings,
   };
 
+  const baseItems = menuItems.filter((item) =>
+    user?.role === "EMPLOYEE" ? item.href !== "/payments" : true,
+  );
+
   const navLinks = [
-    ...menuItems.map((item) => ({
+    ...baseItems.map((item) => ({
       href: item.href,
       label: labelMap[item.href] || item.name,
       icon: item.icon,
     })),
+    ...(user?.role === "EMPLOYEE"
+      ? [{ href: "/work", label: "Work Portal", icon: BriefcaseBusiness }]
+      : []),
     ...(user?.role === "ADMIN"
-      ? [{ href: "/admin", label: t.nav.admin, icon: Shield }]
+      ? [
+          {
+            href: "/admin?tab=today-work",
+            label: "Today's Work",
+            icon: ClipboardCheck,
+          },
+          { href: "/admin", label: t.nav.admin, icon: Shield },
+        ]
       : []),
   ];
 

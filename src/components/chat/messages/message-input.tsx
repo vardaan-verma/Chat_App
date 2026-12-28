@@ -263,18 +263,109 @@ export function MessageInput({ participants }: MessageInputProps) {
 
   const handleFileSelect = useCallback(
     (files: File[]) => {
-      const nextFiles = [...attachments, ...files];
-      setAttachments(nextFiles);
-      if (chat?._id) {
-        draftsByChat.set(chat._id, {
-          text: message,
-          files: nextFiles,
-        });
-      }
+      if (files.length === 0) return;
+      setAttachments((prev) => {
+        const nextFiles = [...prev, ...files];
+        if (chat?._id) {
+          draftsByChat.set(chat._id, {
+            text: message,
+            files: nextFiles,
+          });
+        }
+        return nextFiles;
+      });
       setIsAttaching(false);
     },
-    [attachments, message, chat?._id],
+    [message, chat?._id],
   );
+
+  // Allow pasting images/files directly inside the focused chat textarea
+  const handleTextareaPaste = useCallback(
+    (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+      if (isSending) return;
+      const files = Array.from(e.clipboardData?.files ?? []);
+      if (files.length > 0) {
+        e.preventDefault();
+        handleFileSelect(files);
+        toast.success(
+          files.length === 1
+            ? `Attached "${files[0].name || "pasted image"}"`
+            : `Attached ${files.length} pasted files`,
+        );
+      }
+    },
+    [isSending, handleFileSelect],
+  );
+
+  // Capture Ctrl+V / Cmd+V anywhere on the chat page when no input/dialog is focused
+  useEffect(() => {
+    const handleGlobalPaste = (e: ClipboardEvent) => {
+      if (!chat?._id || isSending) return;
+
+      const target = e.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (
+          target === textareaRef.current ||
+          tag === "INPUT" ||
+          tag === "TEXTAREA" ||
+          tag === "SELECT" ||
+          target.isContentEditable ||
+          target.closest('[role="dialog"]')
+        ) {
+          return;
+        }
+      }
+
+      const files = Array.from(e.clipboardData?.files ?? []);
+      const pastedText = e.clipboardData?.getData("text/plain") ?? "";
+      if (files.length === 0 && !pastedText) return;
+
+      e.preventDefault();
+
+      if (files.length > 0) {
+        handleFileSelect(files);
+        toast.success(
+          files.length === 1
+            ? `Attached "${files[0].name || "pasted image"}"`
+            : `Attached ${files.length} pasted files`,
+        );
+      }
+
+      if (pastedText) {
+        setMessage((prev) => {
+          const next = prev ? `${prev}${pastedText}` : pastedText;
+          draftsByChat.set(chat._id, {
+            text: next,
+            files: [...attachments, ...files],
+          });
+          return next;
+        });
+        if (isSocketConnected) {
+          handleLocalUserTyping();
+        }
+      }
+
+      requestAnimationFrame(() => {
+        const ta = textareaRef.current;
+        if (ta) {
+          ta.focus();
+          const len = ta.value.length;
+          ta.setSelectionRange(len, len);
+        }
+      });
+    };
+
+    window.addEventListener("paste", handleGlobalPaste);
+    return () => window.removeEventListener("paste", handleGlobalPaste);
+  }, [
+    chat?._id,
+    isSending,
+    attachments,
+    handleFileSelect,
+    isSocketConnected,
+    handleLocalUserTyping,
+  ]);
 
   const handleCameraCapture = useCallback(
     (file: File) => {
@@ -445,6 +536,7 @@ export function MessageInput({ participants }: MessageInputProps) {
             name="message"
             onChange={handleMessageChange}
             onKeyDown={handleKeyDown}
+            onPaste={handleTextareaPaste}
             placeholder={
               !isSocketConnected
                 ? t.chats.typeMessageOffline

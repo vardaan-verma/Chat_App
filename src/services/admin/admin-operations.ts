@@ -7,7 +7,7 @@ export interface AdminClientUser {
   displayName: string | null;
   avatarId?: string | null;
   avatarUrl?: string | null;
-  role: "ADMIN" | "CLIENT";
+  role: "ADMIN" | "EMPLOYEE" | "CLIENT";
   status: "ACTIVE" | "SUSPENDED";
   createdAt: string;
   updatedAt?: string;
@@ -16,10 +16,14 @@ export interface AdminClientUser {
 
 export async function listClients(
   search?: string,
+  role?: "CLIENT" | "EMPLOYEE" | "ALL",
 ): Promise<{ users: AdminClientUser[] }> {
+  const params: Record<string, string> = {};
+  if (search?.trim()) params.search = search.trim();
+  if (role) params.role = role;
   const response = await api.get<ApiResponse<{ users: AdminClientUser[] }>>(
     "/admin/users",
-    search?.trim() ? { params: { search: search.trim() } } : undefined,
+    Object.keys(params).length > 0 ? { params } : undefined,
   );
   return handleApiResponse<{ users: AdminClientUser[] }>(response);
 }
@@ -29,6 +33,7 @@ export async function createClient(payload: {
   displayName?: string;
   password?: string;
   avatarId?: string;
+  role?: "CLIENT" | "EMPLOYEE";
 }): Promise<{ user: AdminClientUser; initialPassword: string }> {
   const response = await api.post<
     ApiResponse<{ user: AdminClientUser; initialPassword: string }>

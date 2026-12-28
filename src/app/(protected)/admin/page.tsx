@@ -43,9 +43,11 @@ import {
   UserAvatar,
 } from "@/components/ui";
 import { AdminPaymentManager } from "@/components/payments/AdminPaymentManager";
+import { AdminTodayWorkManager } from "@/components/work/AdminTodayWorkManager";
 import {
   BellRing,
   Check,
+  ClipboardCheck,
   Copy,
   IndianRupee,
   KeyRound,
@@ -58,12 +60,17 @@ import {
 } from "lucide-react";
 
 export default function AdminUsersPage() {
-  const [activeTab, setActiveTab] = useState<"users" | "payments">("users");
+  const [activeTab, setActiveTab] = useState<"users" | "today-work" | "payments">(
+    "users",
+  );
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("tab") === "payments") {
+    const tab = params.get("tab");
+    if (tab === "payments") {
       setActiveTab("payments");
+    } else if (tab === "today-work") {
+      setActiveTab("today-work");
     }
   }, []);
   const user = useAppSelector((state) => state.user.user);
@@ -73,12 +80,15 @@ export default function AdminUsersPage() {
 
   const [clients, setClients] = useState<AdminClientUser[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [roleFilter, setRoleFilter] = useState<"ALL" | "CLIENT" | "EMPLOYEE">(
+    "ALL",
+  );
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
+  const [newRole, setNewRole] = useState<"CLIENT" | "EMPLOYEE">("CLIENT");
   const [newUserId, setNewUserId] = useState("");
   const [newDisplayName, setNewDisplayName] = useState("");
-  const [newPassword, setNewPassword] = useState("");
   const [newAvatarId, setNewAvatarId] = useState<string>("");
   const [avatarTarget, setAvatarTarget] = useState<AdminClientUser | null>(
     null,
@@ -91,21 +101,24 @@ export default function AdminUsersPage() {
     label: string;
   } | null>(null);
 
-  const loadClients = useCallback(async (query?: string) => {
-    try {
-      setLoading(true);
-      const data = await listClients(query);
-      setClients(data.users);
-    } catch (err: unknown) {
-      const msg =
-        err && typeof err === "object" && "message" in err
-          ? String((err as { message: unknown }).message)
-          : "Failed to load client accounts.";
-      toast.error(msg);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadClients = useCallback(
+    async (query?: string) => {
+      try {
+        setLoading(true);
+        const data = await listClients(query, roleFilter);
+        setClients(data.users);
+      } catch (err: unknown) {
+        const msg =
+          err && typeof err === "object" && "message" in err
+            ? String((err as { message: unknown }).message)
+            : "Failed to load user accounts.";
+        toast.error(msg);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [roleFilter],
+  );
 
   useEffect(() => {
     if (user && user.role !== "ADMIN") {
@@ -137,19 +150,20 @@ export default function AdminUsersPage() {
       const res = await createClient({
         userId: newUserId.trim() || undefined,
         displayName: newDisplayName.trim() || undefined,
-        password: newPassword || undefined,
+        role: newRole,
         avatarId: newAvatarId || undefined,
       });
       setRevealedSecret({
         userId: res.user.userId,
         password: res.initialPassword,
-        label: "New Client Credentials (shown once)",
+        label: `New ${newRole === "EMPLOYEE" ? "Employee" : "Client"} Credentials (shown once)`,
       });
       setNewUserId("");
       setNewDisplayName("");
-      setNewPassword("");
       setNewAvatarId("");
-      toast.success(`Client "${res.user.userId}" created.`);
+      toast.success(
+        `${newRole === "EMPLOYEE" ? "Employee" : "Client"} "${res.user.userId}" created.`,
+      );
       await loadClients();
     } catch (err: unknown) {
       const msg =
@@ -290,18 +304,28 @@ export default function AdminUsersPage() {
       <Tabs
         value={activeTab}
         onValueChange={(v) =>
-          setActiveTab(v === "payments" ? "payments" : "users")
+          setActiveTab(
+            v === "payments"
+              ? "payments"
+              : v === "today-work"
+                ? "today-work"
+                : "users",
+          )
         }
         className="w-full space-y-6"
       >
-        <TabsList className="grid w-full sm:w-auto sm:inline-grid grid-cols-2">
+        <TabsList className="grid w-full sm:w-auto sm:inline-grid grid-cols-3">
           <TabsTrigger value="users" className="gap-1.5">
             <Users className="h-4 w-4" />
-            Client Accounts
+            Accounts
+          </TabsTrigger>
+          <TabsTrigger value="today-work" className="gap-1.5">
+            <ClipboardCheck className="h-4 w-4" />
+            Today&apos;s Work
           </TabsTrigger>
           <TabsTrigger value="payments" className="gap-1.5">
             <IndianRupee className="h-4 w-4" />
-            Payment Management
+            Payments
           </TabsTrigger>
         </TabsList>
 
@@ -348,8 +372,8 @@ export default function AdminUsersPage() {
             <UserPlus className="h-5 w-5" /> Create User
           </CardTitle>
           <CardDescription>
-            Assign a unique human-readable User ID. Leave password blank to
-            auto-generate a strong password.
+            Assign a unique human-readable User ID. A strong initial password is
+            automatically generated.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -357,6 +381,26 @@ export default function AdminUsersPage() {
             onSubmit={handleCreate}
             className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end"
           >
+            <div className="space-y-1">
+              <Label>Account Role</Label>
+              <div className="inline-flex h-10 w-full rounded-md border border-input bg-muted/30 p-1">
+                {(["CLIENT", "EMPLOYEE"] as const).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => setNewRole(r)}
+                    className={`flex-1 rounded text-xs font-semibold transition ${
+                      newRole === r
+                        ? "bg-primary text-primary-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {r === "CLIENT" ? "Client (Agent)" : "Employee"}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="space-y-1">
               <Label htmlFor="new-user-id">User ID (optional)</Label>
               <Input
@@ -374,17 +418,6 @@ export default function AdminUsersPage() {
                 value={newDisplayName}
                 onChange={(e) => setNewDisplayName(e.target.value)}
                 placeholder="e.g. Alex"
-                disabled={submitting}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="new-password">Password (optional)</Label>
-              <Input
-                id="new-password"
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Auto-generate if blank"
                 disabled={submitting}
               />
             </div>
@@ -455,7 +488,11 @@ export default function AdminUsersPage() {
             </div>
             <div className="md:col-span-3">
               <Button type="submit" disabled={submitting}>
-                {submitting ? "Creating..." : "Create Client Account"}
+                {submitting
+                  ? "Creating..."
+                  : newRole === "EMPLOYEE"
+                    ? "Create Employee Account"
+                    : "Create Client Account"}
               </Button>
             </div>
           </form>
@@ -464,9 +501,27 @@ export default function AdminUsersPage() {
 
       <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <CardTitle className="text-lg">
-            Client Accounts ({clients.length})
-          </CardTitle>
+          <div className="flex flex-wrap items-center gap-3">
+            <CardTitle className="text-lg">
+              Accounts ({clients.length})
+            </CardTitle>
+            <div className="inline-flex rounded-full border border-border p-0.5">
+              {(["ALL", "CLIENT", "EMPLOYEE"] as const).map((rf) => (
+                <button
+                  key={rf}
+                  type="button"
+                  onClick={() => setRoleFilter(rf)}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                    roleFilter === rf
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {rf === "ALL" ? "All" : rf === "CLIENT" ? "Clients" : "Employees"}
+                </button>
+              ))}
+            </div>
+          </div>
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -496,13 +551,16 @@ export default function AdminUsersPage() {
                       size="admin"
                     />
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="font-medium">{client.userId}</span>
                         {client.displayName && (
                           <span className="text-sm text-muted-foreground">
                             ({client.displayName})
                           </span>
                         )}
+                        <Badge variant="outline">
+                          {client.role === "EMPLOYEE" ? "Employee" : "Client"}
+                        </Badge>
                         <Badge
                           variant={
                             client.status === "ACTIVE" ? "default" : "destructive"
@@ -583,6 +641,10 @@ export default function AdminUsersPage() {
           )}
         </CardContent>
       </Card>
+        </TabsContent>
+
+        <TabsContent value="today-work" className="space-y-6">
+          <AdminTodayWorkManager />
         </TabsContent>
 
         <TabsContent value="payments" className="space-y-6">

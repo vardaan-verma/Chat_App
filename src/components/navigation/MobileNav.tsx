@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Languages, LogOut, Settings, Shield } from "lucide-react";
+import { BriefcaseBusiness, ClipboardCheck, Download, Languages, LogOut, Settings, Shield } from "lucide-react";
 import { ANDROID_APK_DOWNLOAD_URL } from "@/config";
 import { SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -63,36 +63,70 @@ function MobileNav({ pathname, setIsOpen }: MobileNavProps) {
       </SheetHeader>
       <nav className="flex flex-col pt-4">
         <div className="flex flex-col space-y-3">
-          {menuItems.map((item) => (
+          {menuItems
+            .filter((item) =>
+              user?.role === "EMPLOYEE" ? item.href !== "/payments" : true,
+            )
+            .map((item) => (
+              <Link
+                key={item.name}
+                href={item.href}
+                onClick={() => setIsOpen(false)}
+                className={cn(
+                  "flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-accent",
+                  pathname === item.href
+                    ? "bg-accent text-accent-foreground"
+                    : "text-muted-foreground",
+                )}
+              >
+                <item.icon className="mr-2 h-4 w-4" />
+                <span>{labelMap[item.href] || item.name}</span>
+              </Link>
+            ))}
+          {user?.role === "EMPLOYEE" && (
             <Link
-              key={item.name}
-              href={item.href}
+              href="/work"
               onClick={() => setIsOpen(false)}
               className={cn(
                 "flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-accent",
-                pathname === item.href
+                pathname === "/work"
                   ? "bg-accent text-accent-foreground"
                   : "text-muted-foreground",
               )}
             >
-              <item.icon className="mr-2 h-4 w-4" />
-              <span>{labelMap[item.href] || item.name}</span>
+              <BriefcaseBusiness className="mr-2 h-4 w-4" />
+              <span>Work Portal</span>
             </Link>
-          ))}
+          )}
           {user?.role === "ADMIN" && (
-            <Link
-              href="/admin"
-              onClick={() => setIsOpen(false)}
-              className={cn(
-                "flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-accent",
-                pathname === "/admin"
-                  ? "bg-accent text-accent-foreground"
-                  : "text-muted-foreground",
-              )}
-            >
-              <Shield className="mr-2 h-4 w-4" />
-              <span>{t.nav.admin}</span>
-            </Link>
+            <>
+              <Link
+                href="/admin?tab=today-work"
+                onClick={() => setIsOpen(false)}
+                className={cn(
+                  "flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-accent",
+                  pathname === "/admin"
+                    ? "text-muted-foreground"
+                    : "text-muted-foreground",
+                )}
+              >
+                <ClipboardCheck className="mr-2 h-4 w-4" />
+                <span>Today&apos;s Work</span>
+              </Link>
+              <Link
+                href="/admin"
+                onClick={() => setIsOpen(false)}
+                className={cn(
+                  "flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-accent",
+                  pathname === "/admin"
+                    ? "bg-accent text-accent-foreground"
+                    : "text-muted-foreground",
+                )}
+              >
+                <Shield className="mr-2 h-4 w-4" />
+                <span>{t.nav.admin}</span>
+              </Link>
+            </>
           )}
           <a
             href={ANDROID_APK_DOWNLOAD_URL}

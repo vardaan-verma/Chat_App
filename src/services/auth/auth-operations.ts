@@ -8,7 +8,7 @@ export interface BackendUser {
   displayName: string | null;
   avatarId?: string | null;
   avatarUrl?: string | null;
-  role: "ADMIN" | "CLIENT";
+  role: "ADMIN" | "EMPLOYEE" | "CLIENT";
   status: "ACTIVE" | "SUSPENDED";
 }
 
