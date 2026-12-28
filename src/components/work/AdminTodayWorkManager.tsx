@@ -116,10 +116,55 @@ export function AdminTodayWorkManager() {
     (s, g) => s + g.unbilledTotalAmountInr,
     0,
   );
-  const totalOnlineInr = onlineGroups.reduce((s, g) => s + g.totalAmountInr, 0);
-  const totalOfflinePaidInr = offlineWorks
-    .filter((w) => w.isPaid)
-    .reduce((s, w) => s + w.amountInr, 0);
+  const totalOnlineUpiPaidInr = onlineGroups.reduce(
+    (s, g) =>
+      s +
+      g.works
+        .filter((w) => w.paymentStatus === "PAID")
+        .reduce((ws, w) => ws + w.amountInr, 0),
+    0,
+  );
+  const totalOfflineUpiInr = offlineWorks.reduce(
+    (s, w) => s + w.upiAmountInr,
+    0,
+  );
+  const totalCashInHandInr = offlineWorks.reduce(
+    (s, w) => s + w.cashAmountInr,
+    0,
+  );
+  const totalUpiCollectedInr = totalOnlineUpiPaidInr + totalOfflineUpiInr;
+
+  // Group offline works by customer name + contact for clear per-client/customer breakdown
+  const offlineByCustomer = Array.from(
+    offlineWorks
+      .reduce((map, w) => {
+        const key = `${w.customerName.trim().toLowerCase()}|${w.customerContact.trim()}`;
+        const existing = map.get(key) ?? {
+          key,
+          customerName: w.customerName,
+          customerContact: w.customerContact,
+          totalAmountInr: 0,
+          totalUpiInr: 0,
+          totalCashInr: 0,
+          works: [] as typeof offlineWorks,
+        };
+        existing.totalAmountInr += w.amountInr;
+        existing.totalUpiInr += w.upiAmountInr;
+        existing.totalCashInr += w.cashAmountInr;
+        existing.works.push(w);
+        map.set(key, existing);
+        return map;
+      }, new Map<string, {
+        key: string;
+        customerName: string;
+        customerContact: string;
+        totalAmountInr: number;
+        totalUpiInr: number;
+        totalCashInr: number;
+        works: typeof offlineWorks;
+      }>())
+      .values(),
+  );
 
   return (
     <div className="space-y-6">
@@ -178,9 +223,9 @@ export function AdminTodayWorkManager() {
         <CardContent>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div className="rounded-xl border border-border bg-muted/30 p-3.5">
-              <p className="text-xs text-muted-foreground">Clients Served</p>
+              <p className="text-xs text-muted-foreground">Clients / Customers</p>
               <p className="mt-1 text-2xl font-extrabold tabular-nums">
-                {onlineGroups.length}
+                {onlineGroups.length + offlineByCustomer.length}
               </p>
             </div>
             <div className="rounded-xl border border-border bg-muted/30 p-3.5">
@@ -190,15 +235,15 @@ export function AdminTodayWorkManager() {
               </p>
             </div>
             <div className="rounded-xl border border-border bg-muted/30 p-3.5">
-              <p className="text-xs text-muted-foreground">Total Online Work</p>
-              <p className="mt-1 text-2xl font-extrabold tabular-nums">
-                {formatInr(totalOnlineInr)}
+              <p className="text-xs text-muted-foreground">Total UPI Collected</p>
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-cyan-600 dark:text-cyan-400">
+                {formatInr(totalUpiCollectedInr)}
               </p>
             </div>
             <div className="rounded-xl border border-border bg-muted/30 p-3.5">
-              <p className="text-xs text-muted-foreground">Offline Collected</p>
+              <p className="text-xs text-muted-foreground">Cash In Hand</p>
               <p className="mt-1 text-2xl font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">
-                {formatInr(totalOfflinePaidInr)}
+                {formatInr(totalCashInHandInr)}
               </p>
             </div>
           </div>
@@ -216,7 +261,7 @@ export function AdminTodayWorkManager() {
               variant={subTab === "offline" ? "default" : "outline"}
               onClick={() => setSubTab("offline")}
             >
-              Offline Works ({offlineWorks.length})
+              Offline Customers ({offlineByCustomer.length})
             </Button>
             <Button
               size="sm"
@@ -272,7 +317,13 @@ export function AdminTodayWorkManager() {
                         </div>
                         <p className="text-xs text-muted-foreground mt-0.5">
                           Done: {group.doneCount} • Pending: {group.pendingCount} •
-                          Already Requested: {formatInr(group.billedTotalAmountInr)}
+                          Total: {formatInr(group.totalAmountInr)} • UPI Paid:{" "}
+                          {formatInr(
+                            group.works
+                              .filter((w) => w.paymentStatus === "PAID")
+                              .reduce((s, w) => s + w.amountInr, 0),
+                          )}{" "}
+                          • Requested: {formatInr(group.billedTotalAmountInr)}
                         </p>
                       </div>
                     </div>
@@ -386,12 +437,14 @@ export function AdminTodayWorkManager() {
                                 )}
                                 {w.status}
                               </Badge>
-                              {w.paymentRequestId && (
+                              {w.paymentRequestId ? (
                                 <Badge variant="secondary">
                                   {w.paymentStatus === "PAID"
-                                    ? "Paid"
-                                    : "Requested"}
+                                    ? "UPI Paid"
+                                    : "UPI Requested"}
                                 </Badge>
+                              ) : (
+                                <Badge variant="outline">Unbilled</Badge>
                               )}
                               <span className="font-bold tabular-nums">
                                 {formatInr(w.amountInr)}
@@ -408,73 +461,97 @@ export function AdminTodayWorkManager() {
           </div>
         )
       ) : subTab === "offline" ? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Offline Walk-In Works</CardTitle>
-            <CardDescription>
-              Direct customer works logged by Employees, with payment status.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {offlineWorks.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                No offline works logged for this date.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {offlineWorks.map((w) => (
-                  <div
-                    key={w.id}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-border p-3.5 text-sm"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-bold">{w.vehicleNumber}</span>
-                        <span className="text-muted-foreground">
-                          {w.customerName} • {w.customerContact}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {w.services.map((s) => (
-                          <span
-                            key={s}
-                            className="rounded bg-muted px-2 py-0.5 text-xs font-medium"
-                          >
-                            {s === "Others" && w.otherServiceNote
-                              ? `Others: ${w.otherServiceNote}`
-                              : s}
-                          </span>
-                        ))}
-                        <span className="text-xs text-muted-foreground">
-                          • By {w.employeeName}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2.5 shrink-0">
-                      <Badge variant="outline">{w.status}</Badge>
-                      <Badge
-                        variant="outline"
-                        className={
-                          w.isPaid
-                            ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                            : "border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400"
-                        }
-                      >
-                        <IndianRupee className="mr-0.5 h-3 w-3" />
-                        {w.isPaid
-                          ? `Paid (UPI ${formatInr(w.upiAmountInr)} · Cash ${formatInr(w.cashAmountInr)})`
-                          : "Unpaid"}
+        offlineByCustomer.length === 0 ? (
+          <Card>
+            <CardContent className="py-10 text-center text-sm text-muted-foreground">
+              No offline customer works logged for this date.
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-4">
+            {offlineByCustomer.map((cust) => (
+              <Card key={cust.key} className="overflow-hidden">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-muted/20">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-bold">{cust.customerName}</h3>
+                      <Badge variant="outline">{cust.customerContact}</Badge>
+                      <Badge variant="secondary">
+                        {cust.works.length} service{cust.works.length > 1 ? "s" : ""}
                       </Badge>
-                      <span className="font-extrabold tabular-nums">
-                        {formatInr(w.amountInr)}
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-3 text-xs font-semibold">
+                      <span className="text-cyan-600 dark:text-cyan-400">
+                        UPI: {formatInr(cust.totalUpiInr)}
+                      </span>
+                      <span className="text-emerald-600 dark:text-emerald-400">
+                        Cash: {formatInr(cust.totalCashInr)}
                       </span>
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                  <div className="text-right">
+                    <p className="text-xs text-muted-foreground">Customer Total</p>
+                    <p className="text-xl font-extrabold tabular-nums">
+                      {formatInr(cust.totalAmountInr)}
+                    </p>
+                  </div>
+                </div>
+                <div className="divide-y divide-border border-t border-border">
+                  {cust.works.map((w) => (
+                    <div
+                      key={w.id}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 text-sm"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold">{w.vehicleNumber}</span>
+                          <span className="text-xs text-muted-foreground">
+                            By {w.employeeName} at{" "}
+                            {new Date(w.createdAt).toLocaleTimeString("en-IN", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {w.services.map((s) => (
+                            <span
+                              key={s}
+                              className="rounded bg-muted px-2 py-0.5 text-xs font-medium"
+                            >
+                              {s === "Others" && w.otherServiceNote
+                                ? `Others: ${w.otherServiceNote}`
+                                : s}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <Badge variant="outline">{w.status}</Badge>
+                        <Badge
+                          variant="outline"
+                          className={
+                            w.isPaid
+                              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                              : "border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                          }
+                        >
+                          <IndianRupee className="mr-0.5 h-3 w-3" />
+                          {w.isPaid
+                            ? `UPI ${formatInr(w.upiAmountInr)} · Cash ${formatInr(w.cashAmountInr)}`
+                            : "Unpaid"}
+                        </Badge>
+                        <span className="font-extrabold tabular-nums">
+                          {formatInr(w.amountInr)}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            ))}
+          </div>
+        )
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {employeeSummary.length === 0 ? (
