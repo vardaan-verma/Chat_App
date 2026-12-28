@@ -17,7 +17,7 @@ export interface BackendMember {
   displayName: string | null;
   avatarId?: string | null;
   avatarUrl?: string | null;
-  userRole: "ADMIN" | "EMPLOYEE" | "CLIENT";
+  userRole: "SUPER_ADMIN" | "ADMIN" | "EMPLOYEE" | "CLIENT";
   status: "ACTIVE" | "SUSPENDED";
   memberRole: "ADMIN" | "MEMBER";
   joinedAt: string;

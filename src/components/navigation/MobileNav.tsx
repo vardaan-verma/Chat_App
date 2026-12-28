@@ -64,9 +64,12 @@ function MobileNav({ pathname, setIsOpen }: MobileNavProps) {
       <nav className="flex flex-col pt-4">
         <div className="flex flex-col space-y-3">
           {menuItems
-            .filter((item) =>
-              user?.role === "EMPLOYEE" ? item.href !== "/payments" : true,
-            )
+            .filter((item) => {
+              if (user?.role === "SUPER_ADMIN") {
+                return item.href === "/profile" || item.href === "/settings";
+              }
+              return user?.role === "EMPLOYEE" ? item.href !== "/payments" : true;
+            })
             .map((item) => (
               <Link
                 key={item.name}
@@ -83,6 +86,21 @@ function MobileNav({ pathname, setIsOpen }: MobileNavProps) {
                 <span>{labelMap[item.href] || item.name}</span>
               </Link>
             ))}
+          {user?.role === "SUPER_ADMIN" && (
+            <Link
+              href="/super-admin"
+              onClick={() => setIsOpen(false)}
+              className={cn(
+                "flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-accent",
+                pathname === "/super-admin"
+                  ? "bg-accent text-accent-foreground"
+                  : "text-muted-foreground",
+              )}
+            >
+              <Shield className="mr-2 h-4 w-4" />
+              <span>Super Admin</span>
+            </Link>
+          )}
           {user?.role === "EMPLOYEE" && (
             <Link
               href="/work"

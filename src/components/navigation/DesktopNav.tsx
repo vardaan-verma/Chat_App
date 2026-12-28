@@ -32,9 +32,12 @@ function DesktopNav({ pathname }: { pathname: string }) {
     "/settings": t.nav.settings,
   };
 
-  const baseItems = menuItems.filter((item) =>
-    user?.role === "EMPLOYEE" ? item.href !== "/payments" : true,
-  );
+  const baseItems = menuItems.filter((item) => {
+    if (user?.role === "SUPER_ADMIN") {
+      return item.href === "/profile" || item.href === "/settings";
+    }
+    return user?.role === "EMPLOYEE" ? item.href !== "/payments" : true;
+  });
 
   const navLinks = [
     ...baseItems.map((item) => ({
@@ -42,6 +45,9 @@ function DesktopNav({ pathname }: { pathname: string }) {
       label: labelMap[item.href] || item.name,
       icon: item.icon,
     })),
+    ...(user?.role === "SUPER_ADMIN"
+      ? [{ href: "/super-admin", label: "Super Admin", icon: Shield }]
+      : []),
     ...(user?.role === "EMPLOYEE"
       ? [{ href: "/work", label: "Work Portal", icon: BriefcaseBusiness }]
       : []),

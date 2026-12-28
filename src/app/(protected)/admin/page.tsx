@@ -35,7 +35,6 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
-  Label,
   Tabs,
   TabsContent,
   TabsList,
@@ -44,9 +43,9 @@ import {
 } from "@/components/ui";
 import { AdminPaymentManager } from "@/components/payments/AdminPaymentManager";
 import { AdminTodayWorkManager } from "@/components/work/AdminTodayWorkManager";
+import { CreateAccountCard } from "@/components/admin/CreateAccountCard";
 import {
   BellRing,
-  Check,
   ClipboardCheck,
   Copy,
   IndianRupee,
@@ -55,7 +54,6 @@ import {
   ShieldAlert,
   Sparkles,
   Trash2,
-  UserPlus,
   Users,
 } from "lucide-react";
 
@@ -86,10 +84,6 @@ export default function AdminUsersPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
-  const [newRole, setNewRole] = useState<"CLIENT" | "EMPLOYEE">("CLIENT");
-  const [newUserId, setNewUserId] = useState("");
-  const [newDisplayName, setNewDisplayName] = useState("");
-  const [newAvatarId, setNewAvatarId] = useState<string>("");
   const [avatarTarget, setAvatarTarget] = useState<AdminClientUser | null>(
     null,
   );
@@ -143,34 +137,38 @@ export default function AdminUsersPage() {
     }
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreate = async (payload: {
+    role?: string;
+    userId?: string;
+    displayName?: string;
+    avatarId?: string;
+  }): Promise<boolean> => {
+    const targetRole = payload.role === "EMPLOYEE" ? "EMPLOYEE" : "CLIENT";
     try {
       setSubmitting(true);
       const res = await createClient({
-        userId: newUserId.trim() || undefined,
-        displayName: newDisplayName.trim() || undefined,
-        role: newRole,
-        avatarId: newAvatarId || undefined,
+        userId: payload.userId,
+        displayName: payload.displayName,
+        role: targetRole,
+        avatarId: payload.avatarId,
       });
       setRevealedSecret({
         userId: res.user.userId,
         password: res.initialPassword,
-        label: `New ${newRole === "EMPLOYEE" ? "Employee" : "Client"} Credentials (shown once)`,
+        label: `New ${targetRole === "EMPLOYEE" ? "Employee" : "Client"} Credentials (shown once)`,
       });
-      setNewUserId("");
-      setNewDisplayName("");
-      setNewAvatarId("");
       toast.success(
-        `${newRole === "EMPLOYEE" ? "Employee" : "Client"} "${res.user.userId}" created.`,
+        `${targetRole === "EMPLOYEE" ? "Employee" : "Client"} "${res.user.userId}" created.`,
       );
       await loadClients();
+      return true;
     } catch (err: unknown) {
       const msg =
         err && typeof err === "object" && "message" in err
           ? String((err as { message: unknown }).message)
           : "Failed to create client.";
       toast.error(msg);
+      return false;
     } finally {
       setSubmitting(false);
     }
@@ -366,138 +364,19 @@ export default function AdminUsersPage() {
         </Card>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <UserPlus className="h-5 w-5" /> Create User
-          </CardTitle>
-          <CardDescription>
-            Assign a unique human-readable User ID. A strong initial password is
-            automatically generated.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form
-            onSubmit={handleCreate}
-            className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end"
-          >
-            <div className="space-y-1">
-              <Label>Account Role</Label>
-              <div className="inline-flex h-10 w-full rounded-md border border-input bg-muted/30 p-1">
-                {(["CLIENT", "EMPLOYEE"] as const).map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => setNewRole(r)}
-                    className={`flex-1 rounded text-xs font-semibold transition ${
-                      newRole === r
-                        ? "bg-primary text-primary-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {r === "CLIENT" ? "Client (Agent)" : "Employee"}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="new-user-id">User ID (optional)</Label>
-              <Input
-                id="new-user-id"
-                value={newUserId}
-                onChange={(e) => setNewUserId(e.target.value)}
-                placeholder="Auto-generate if blank"
-                disabled={submitting}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="new-display-name">Display Name (optional)</Label>
-              <Input
-                id="new-display-name"
-                value={newDisplayName}
-                onChange={(e) => setNewDisplayName(e.target.value)}
-                placeholder="e.g. Alex"
-                disabled={submitting}
-              />
-            </div>
-            <div className="md:col-span-3 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <Label className="text-sm font-semibold">
-                    Choose Profile Avatar
-                  </Label>
-                  <p className="text-xs text-muted-foreground">
-                    Select any of the 20 illustrated avatars, or leave on Auto to assign the next unused avatar.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 rounded-full border bg-muted/40 px-3 py-1.5 self-start sm:self-auto">
-                  <UserAvatar
-                    avatarId={newAvatarId || "avatar-01"}
-                    name={newAvatarId || "Auto"}
-                    size="sm"
-                    className={!newAvatarId ? "opacity-60" : ""}
-                  />
-                  <span className="text-xs font-medium">
-                    {newAvatarId ? `Selected: ${newAvatarId}` : "Auto-assign"}
-                  </span>
-                  {newAvatarId && (
-                    <button
-                      type="button"
-                      className="text-xs text-primary underline ml-1"
-                      onClick={() => setNewAvatarId("")}
-                    >
-                      Reset
-                    </button>
-                  )}
-                </div>
-              </div>
-              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 max-h-56 overflow-y-auto rounded-md border bg-muted/20 p-3 justify-items-center">
-                {ALL_AVATAR_IDS.map((aid) => {
-                  const isSelected = newAvatarId === aid;
-                  return (
-                    <button
-                      key={aid}
-                      type="button"
-                      disabled={submitting}
-                      aria-label={`Select ${aid}`}
-                      aria-pressed={isSelected}
-                      onClick={() =>
-                        setNewAvatarId((prev) => (prev === aid ? "" : aid))
-                      }
-                      className={`relative flex flex-col items-center gap-1 rounded-xl p-1.5 transition ${
-                        isSelected
-                          ? "ring-2 ring-primary ring-offset-2 bg-primary/10"
-                          : "hover:bg-accent/60"
-                      }`}
-                      title={aid}
-                    >
-                      <UserAvatar avatarId={aid} name={aid} size="admin" />
-                      {isSelected && (
-                        <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-white shadow">
-                          <Check className="h-3 w-3" />
-                        </span>
-                      )}
-                      <span className="text-[11px] text-muted-foreground">
-                        {aid.replace("avatar-", "#")}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div className="md:col-span-3">
-              <Button type="submit" disabled={submitting}>
-                {submitting
-                  ? "Creating..."
-                  : newRole === "EMPLOYEE"
-                    ? "Create Employee Account"
-                    : "Create Client Account"}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+      <CreateAccountCard
+        title="Create User"
+        description="Assign a unique human-readable User ID. A strong initial password is automatically generated."
+        roleOptions={[
+          { value: "CLIENT", label: "Client (Agent)" },
+          { value: "EMPLOYEE", label: "Employee" },
+        ]}
+        submitLabel={(r) =>
+          r === "EMPLOYEE" ? "Create Employee Account" : "Create Client Account"
+        }
+        submitting={submitting}
+        onCreate={handleCreate}
+      />
 
       <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

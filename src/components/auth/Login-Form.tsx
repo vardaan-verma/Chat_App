@@ -37,7 +37,11 @@ const LoginForm = (): React.ReactNode => {
         });
 
         router.replace(
-          user.role === "ADMIN" ? "/admin" : DEFAULT_LOGIN_REDIRECT,
+          user.role === "SUPER_ADMIN"
+            ? "/super-admin"
+            : user.role === "ADMIN"
+              ? "/admin"
+              : DEFAULT_LOGIN_REDIRECT,
         );
       } catch (err: unknown) {
         const message =

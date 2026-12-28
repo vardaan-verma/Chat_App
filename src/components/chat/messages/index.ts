@@ -5,5 +5,4 @@ export * from "./message-timestamp-status";
 export * from "./date-divider";
 export * from "./typing-indicator";
 export * from "./reply-preview";
-export * from "./pinned-message-list";
 export * from "./message";
