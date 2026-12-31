@@ -44,6 +44,10 @@ export interface WorkLogRecord {
   cashAmountInr: number;
   isPaid: boolean;
   paidAt: string | null;
+  otpPhone?: string | null;
+  otpVerified?: boolean;
+  otpBypassReason?: string | null;
+  otpVerifiedAt?: string | null;
   paymentRequestId: string | null;
   paymentStatus: "PENDING" | "PAID" | "CANCELLED" | null;
   completedAt: string | null;
@@ -165,13 +169,104 @@ export async function markWorkDone(workId: string): Promise<WorkLogRecord> {
 
 export async function markOfflineWorkPaid(
   workId: string,
-  payload: { amountInr?: number; upiAmountInr?: number; cashAmountInr?: number },
+  payload: {
+    amountInr?: number;
+    upiAmountInr?: number;
+    cashAmountInr?: number;
+    bypassReason?: string;
+  },
 ): Promise<WorkLogRecord> {
   const res = await api.patch<ApiResponse<{ work: WorkLogRecord }>>(
     `/works/${workId}/offline-payment`,
     payload,
   );
   return handleApiResponse(res).work;
+}
+
+export interface OfflinePaymentPolicy {
+  allowOtpBypass: boolean;
+  whatsappConnected: boolean;
+  whatsappStatus: string;
+  whatsappPhone: string | null;
+  whatsappDisplayName: string | null;
+}
+
+export interface SendOfflineOtpResponse {
+  jobId: string;
+  requestId: string;
+  phone: string;
+  maskedPhone: string;
+  customerName: string;
+  totalAmountInr: number;
+  expiresAt: string;
+  allowOtpBypass: boolean;
+  suspiciousRepeatPhone?: boolean;
+}
+
+export async function getOfflinePaymentPolicy(): Promise<OfflinePaymentPolicy> {
+  const res = await api.get<ApiResponse<OfflinePaymentPolicy>>(
+    "/works/offline/policy",
+  );
+  return handleApiResponse(res);
+}
+
+export async function sendOfflinePaymentOtp(payload: {
+  workIds: string[];
+  alternatePhone: string;
+  upiAmountInr: number;
+  cashAmountInr: number;
+}): Promise<SendOfflineOtpResponse> {
+  const res = await api.post<ApiResponse<SendOfflineOtpResponse>>(
+    "/works/offline/send-otp",
+    payload,
+  );
+  return handleApiResponse(res);
+}
+
+export async function getOfflineOtpStatus(jobId: string): Promise<{
+  id: string;
+  status: string;
+  phone: string;
+  expiresAt: string;
+  verifiedAt: string | null;
+}> {
+  const res = await api.get<
+    ApiResponse<{
+      job: {
+        id: string;
+        status: string;
+        phone: string;
+        expiresAt: string;
+        verifiedAt: string | null;
+      };
+    }>
+  >(`/works/offline/otp-status/${jobId}`);
+  return handleApiResponse(res).job;
+}
+
+export async function verifyOfflinePaymentOtp(payload: {
+  jobId: string;
+  otp: string;
+  upiAmountInr?: number;
+  cashAmountInr?: number;
+}): Promise<{ work: WorkLogRecord; works: WorkLogRecord[] }> {
+  const res = await api.post<
+    ApiResponse<{ work: WorkLogRecord; works: WorkLogRecord[] }>
+  >("/works/offline/verify-otp", payload);
+  return handleApiResponse(res);
+}
+
+export async function markOfflinePaidBypass(payload: {
+  workIds: string[];
+  upiAmountInr: number;
+  cashAmountInr: number;
+  bypassReason: string;
+  alternatePhone?: string;
+}): Promise<{ work: WorkLogRecord; works: WorkLogRecord[] }> {
+  const res = await api.post<
+    ApiResponse<{ work: WorkLogRecord; works: WorkLogRecord[] }>
+  >("/works/offline/mark-paid-bypass", payload);
+  return handleApiResponse(res);
 }
 
 export async function getAdminTodayWorks(params?: {

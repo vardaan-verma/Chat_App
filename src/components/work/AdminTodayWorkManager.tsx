@@ -533,8 +533,27 @@ export function AdminTodayWorkManager() {
                           ))}
                         </div>
                       </div>
-                      <div className="flex items-center gap-2.5 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <Badge variant="outline">{w.status}</Badge>
+                        {w.isPaid && (
+                          <Badge
+                            variant="outline"
+                            className={
+                              w.otpVerified
+                                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                                : "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                            }
+                            title={
+                              w.otpVerified
+                                ? `Verified via ${w.otpPhone || "OTP"}`
+                                : w.otpBypassReason || "Marked paid without OTP"
+                            }
+                          >
+                            {w.otpVerified
+                              ? "OTP Verified"
+                              : `Paid (No OTP)${w.otpBypassReason ? `: ${w.otpBypassReason}` : ""}`}
+                          </Badge>
+                        )}
                         <Badge
                           variant="outline"
                           className={

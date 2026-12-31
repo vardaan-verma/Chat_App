@@ -44,12 +44,14 @@ import {
 import { AdminPaymentManager } from "@/components/payments/AdminPaymentManager";
 import { AdminTodayWorkManager } from "@/components/work/AdminTodayWorkManager";
 import { CreateAccountCard } from "@/components/admin/CreateAccountCard";
+import { AdminWhatsappPanel } from "@/components/admin/AdminWhatsappPanel";
 import {
   BellRing,
   ClipboardCheck,
   Copy,
   IndianRupee,
   KeyRound,
+  MessageCircle,
   MessageSquare,
   ShieldAlert,
   Sparkles,
@@ -58,9 +60,9 @@ import {
 } from "lucide-react";
 
 export default function AdminUsersPage() {
-  const [activeTab, setActiveTab] = useState<"users" | "today-work" | "payments">(
-    "users",
-  );
+  const [activeTab, setActiveTab] = useState<
+    "users" | "today-work" | "payments" | "whatsapp"
+  >("users");
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -69,6 +71,8 @@ export default function AdminUsersPage() {
       setActiveTab("payments");
     } else if (tab === "today-work") {
       setActiveTab("today-work");
+    } else if (tab === "whatsapp") {
+      setActiveTab("whatsapp");
     }
   }, []);
   const user = useAppSelector((state) => state.user.user);
@@ -307,12 +311,14 @@ export default function AdminUsersPage() {
               ? "payments"
               : v === "today-work"
                 ? "today-work"
-                : "users",
+                : v === "whatsapp"
+                  ? "whatsapp"
+                  : "users",
           )
         }
         className="w-full space-y-6"
       >
-        <TabsList className="grid w-full sm:w-auto sm:inline-grid grid-cols-3">
+        <TabsList className="grid w-full sm:w-auto sm:inline-grid grid-cols-4">
           <TabsTrigger value="users" className="gap-1.5">
             <Users className="h-4 w-4" />
             Accounts
@@ -324,6 +330,10 @@ export default function AdminUsersPage() {
           <TabsTrigger value="payments" className="gap-1.5">
             <IndianRupee className="h-4 w-4" />
             Payments
+          </TabsTrigger>
+          <TabsTrigger value="whatsapp" className="gap-1.5">
+            <MessageCircle className="h-4 w-4" />
+            WhatsApp OTP
           </TabsTrigger>
         </TabsList>
 
@@ -528,6 +538,10 @@ export default function AdminUsersPage() {
 
         <TabsContent value="payments" className="space-y-6">
           <AdminPaymentManager />
+        </TabsContent>
+
+        <TabsContent value="whatsapp" className="space-y-6">
+          <AdminWhatsappPanel />
         </TabsContent>
       </Tabs>
       <Dialog
