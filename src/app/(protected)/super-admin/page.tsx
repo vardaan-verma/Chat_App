@@ -10,6 +10,7 @@ import { WorkExcelExportBar } from "@/components/work/WorkExcelExportBar";
 import {
   AdminCredentials,
   createAdmin,
+  factoryResetPlatform,
   listAdmins,
   resetAdminPassword,
   SuperAdminManagedAdmin,
@@ -34,6 +35,7 @@ import {
   UserAvatar,
 } from "@/components/ui";
 import {
+  AlertTriangle,
   Ban,
   Check,
   CheckCircle2,
@@ -41,6 +43,7 @@ import {
   KeyRound,
   Search,
   ShieldCheck,
+  Trash2,
   Users,
 } from "lucide-react";
 
@@ -64,6 +67,47 @@ export default function SuperAdminPage() {
     useState<SuperAdminManagedAdmin | null>(null);
   const [unsuspendPassword, setUnsuspendPassword] = useState("");
   const [unsuspending, setUnsuspending] = useState(false);
+
+  // Factory reset modal state
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [resetPhrase, setResetPhrase] = useState("");
+  const [resetPassword, setResetPassword] = useState("");
+  const [wipingData, setWipingData] = useState(false);
+
+  const handleFactoryReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (resetPhrase.trim() !== "WIPE ALL TEST DATA") {
+      toast.error('Please type "WIPE ALL TEST DATA" exactly.');
+      return;
+    }
+    if (!resetPassword) {
+      toast.error("Please enter your Super Admin password.");
+      return;
+    }
+    try {
+      setWipingData(true);
+      const summary = await factoryResetPlatform({
+        password: resetPassword,
+        confirmation: resetPhrase.trim(),
+      });
+      toast.success(
+        `Wiped ${summary.deletedUsers} user(s), ${summary.deletedMessages} message(s), ${summary.deletedR2Objects} R2 file(s). Super Admin (${summary.preservedSuperAdminUserId}) preserved.`,
+      );
+      setResetModalOpen(false);
+      setResetPhrase("");
+      setResetPassword("");
+      setBannerCreds(null);
+      await fetchAdmins("");
+    } catch (err: unknown) {
+      const msg =
+        err && typeof err === "object" && "message" in err
+          ? String((err as { message: unknown }).message)
+          : "Failed to wipe test data.";
+      toast.error(msg);
+    } finally {
+      setWipingData(false);
+    }
+  };
 
   useEffect(() => {
     if (user && user.role !== "SUPER_ADMIN") {
@@ -430,7 +474,105 @@ export default function SuperAdminPage() {
             )}
           </CardContent>
         </Card>
+
+        {/* Danger Zone: Wipe All Test Data for Launch */}
+        <Card className="border-destructive/40 bg-destructive/5">
+          <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-destructive">
+                <AlertTriangle className="h-5 w-5" />
+                Launch Reset — Wipe All Test Data
+              </CardTitle>
+              <CardDescription>
+                Permanently deletes all Admins, Employees, Clients, Chats, Images /
+                Cloudflare R2 files, Payments, UPI QR Codes, Work Logs, and
+                WhatsApp sessions. Keeps ONLY your Super Admin account.
+              </CardDescription>
+            </div>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                setResetPhrase("");
+                setResetPassword("");
+                setResetModalOpen(true);
+              }}
+              className="shrink-0"
+            >
+              <Trash2 className="h-4 w-4 mr-1.5" />
+              Wipe All Test Data
+            </Button>
+          </CardHeader>
+        </Card>
       </div>
+
+      {/* Factory Reset Confirmation Dialog */}
+      <Dialog
+        open={resetModalOpen}
+        onOpenChange={(open) => {
+          if (!open && !wipingData) {
+            setResetModalOpen(false);
+            setResetPhrase("");
+            setResetPassword("");
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="text-destructive flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5" />
+              Confirm Full Test Data Wipe
+            </DialogTitle>
+            <DialogDescription>
+              This permanently clears your PostgreSQL database and Cloudflare R2
+              bucket (all chats, images, payments, QR codes, work logs, admins,
+              employees, and clients). Only your Super Admin login stays intact.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleFactoryReset} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="wipe-phrase">
+                Type <span className="font-mono font-bold">WIPE ALL TEST DATA</span>
+              </Label>
+              <Input
+                id="wipe-phrase"
+                value={resetPhrase}
+                onChange={(e) => setResetPhrase(e.target.value)}
+                placeholder="WIPE ALL TEST DATA"
+                required
+                autoComplete="off"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="wipe-password">Super Admin Password</Label>
+              <Input
+                id="wipe-password"
+                type="password"
+                value={resetPassword}
+                onChange={(e) => setResetPassword(e.target.value)}
+                placeholder="Enter your Super Admin password"
+                required
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={wipingData}
+                onClick={() => setResetModalOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="destructive"
+                disabled={wipingData || resetPhrase.trim() !== "WIPE ALL TEST DATA"}
+              >
+                {wipingData ? "Wiping..." : "Permanently Wipe Data"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Unsuspend Modal (asks for new password) */}
       <Dialog

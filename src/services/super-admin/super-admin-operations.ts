@@ -77,3 +77,27 @@ export async function resetAdminPassword(
   >(`/super-admin/admins/${id}/reset-password`, password ? { password } : {});
   return handleApiResponse<{ credentials: AdminCredentials }>(response);
 }
+
+export interface FactoryResetSummary {
+  deletedUsers: number;
+  deletedConversations: number;
+  deletedMessages: number;
+  deletedAttachments: number;
+  deletedPaymentQRs: number;
+  deletedPayments: number;
+  deletedWorkLogs: number;
+  deletedR2Objects: number;
+  deletedLocalFiles: number;
+  preservedSuperAdminUserId: string;
+}
+
+export async function factoryResetPlatform(payload: {
+  password: string;
+  confirmation: string;
+}): Promise<FactoryResetSummary> {
+  const response = await api.post<ApiResponse<FactoryResetSummary>>(
+    "/super-admin/factory-reset",
+    payload,
+  );
+  return handleApiResponse<FactoryResetSummary>(response);
+}
