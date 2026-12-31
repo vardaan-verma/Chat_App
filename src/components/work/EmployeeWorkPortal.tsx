@@ -3,17 +3,14 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
-  getOfflineOtpStatus,
   getOfflinePaymentPolicy,
   listMyWorks,
   listWorkClients,
-  markOfflinePaidBypass,
   markWorkDone,
   OfflinePaymentPolicy,
   registerWork,
   sendOfflinePaymentOtp,
   SendOfflineOtpResponse,
-  verifyOfflinePaymentOtp,
   WORK_SERVICES,
   WorkClientOption,
   WorkLogRecord,
@@ -47,7 +44,6 @@ import {
   CheckCircle2,
   Clock,
   CopyCheck,
-  IndianRupee,
   Phone,
   Plus,
   QrCode,
@@ -97,24 +93,18 @@ export function EmployeeWorkPortal() {
   const [serviceRows, setServiceRows] = useState<ServiceDraftRow[]>([
     emptyServiceRow("Insurance"),
   ]);
-  const [markDoneNow, setMarkDoneNow] = useState(true);
 
-  // Offline Collect Payment (OTP + Controlled Bypass) modal
-  const [payingWork, setPayingWork] = useState<WorkLogRecord | null>(null);
-  const [payUpiInput, setPayUpiInput] = useState("");
-  const [payCashInput, setPayCashInput] = useState("");
-  const [payAltPhone, setPayAltPhone] = useState("");
+  // Inline Offline OTP state inside Register Work box
+  const [offlineOtpPhone, setOfflineOtpPhone] = useState("");
   const [otpPolicy, setOtpPolicy] = useState<OfflinePaymentPolicy | null>(null);
+  const [otpAttempted, setOtpAttempted] = useState(false);
   const [otpSession, setOtpSession] = useState<SendOfflineOtpResponse | null>(
     null,
   );
   const [otpInput, setOtpInput] = useState("");
-  const [otpSmsStatus, setOtpSmsStatus] = useState<string | null>(null);
   const [sendingOtp, setSendingOtp] = useState(false);
-  const [verifyingOtp, setVerifyingOtp] = useState(false);
   const [showBypassForm, setShowBypassForm] = useState(false);
   const [bypassReason, setBypassReason] = useState("No network coverage");
-  const [savingPay, setSavingPay] = useState(false);
 
   const loadData = useCallback(async () => {
     try {
@@ -145,6 +135,25 @@ export function EmployeeWorkPortal() {
     void loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    if (mode !== "OFFLINE") return;
+    getOfflinePaymentPolicy()
+      .then((p) => {
+        setOtpPolicy(p);
+        if (!p.whatsappConnected && p.allowOtpBypass) {
+          setBypassReason("Admin WhatsApp offline");
+        }
+      })
+      .catch(() => setOtpPolicy(null));
+  }, [mode]);
+
+  const resetInlineOtp = () => {
+    setOtpAttempted(false);
+    setOtpSession(null);
+    setOtpInput("");
+    setShowBypassForm(false);
+  };
+
   const toggleService = (service: string) => {
     setServiceRows((prev) => {
       const exists = prev.some((r) => r.service === service);
@@ -162,6 +171,20 @@ export function EmployeeWorkPortal() {
     setServiceRows((prev) =>
       prev.map((row, i) => (i === idx ? { ...row, ...patch } : row)),
     );
+    if (
+      idx === 0 &&
+      patch.customerContact !== undefined &&
+      !otpAttempted &&
+      !offlineOtpPhone.trim()
+    ) {
+      setOfflineOtpPhone(patch.customerContact);
+    }
+    if (
+      otpSession &&
+      (patch.upiAmountInr !== undefined || patch.cashAmountInr !== undefined)
+    ) {
+      resetInlineOtp();
+    }
   };
 
   const copyDetailsFromAbove = (idx: number) => {
@@ -208,22 +231,21 @@ export function EmployeeWorkPortal() {
     0,
   );
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const validateDraftRows = (): boolean => {
     if (mode === "ONLINE" && !clientId) {
       toast.error("Please select the Client who requested this work.");
-      return;
+      return false;
     }
     if (serviceRows.length === 0) {
       toast.error("Please select at least one service.");
-      return;
+      return false;
     }
 
     for (let i = 0; i < serviceRows.length; i++) {
       const row = serviceRows[i];
       if (row.service === "Others" && !row.otherServiceNote.trim()) {
         toast.error(`Please specify the service details for Others (#${i + 1}).`);
-        return;
+        return false;
       }
       if (
         !row.customerName.trim() ||
@@ -233,27 +255,109 @@ export function EmployeeWorkPortal() {
         toast.error(
           `Fill Customer Name, Vehicle No., and Contact for ${row.service}.`,
         );
-        return;
+        return false;
       }
       if (mode === "ONLINE") {
         const amt = Number(row.amountInr);
         if (!Number.isFinite(amt) || amt <= 0) {
           toast.error(`Enter a valid positive amount for ${row.service}.`);
-          return;
+          return false;
         }
       } else {
         const u = Number(row.upiAmountInr || 0);
         const c = Number(row.cashAmountInr || 0);
         if (!Number.isFinite(u) || u < 0 || !Number.isFinite(c) || c < 0) {
           toast.error(`Enter valid UPI / Cash amounts for ${row.service}.`);
-          return;
+          return false;
         }
         if (u + c <= 0) {
           toast.error(
             `Enter at least a UPI or Cash amount for ${row.service}.`,
           );
-          return;
+          return false;
         }
+      }
+    }
+    return true;
+  };
+
+  const buildItemsPayload = () =>
+    serviceRows.map((row) => ({
+      service: row.service,
+      otherServiceNote:
+        row.service === "Others" ? row.otherServiceNote.trim() : undefined,
+      customerName: row.customerName.trim(),
+      vehicleNumber: row.vehicleNumber.trim().toUpperCase(),
+      customerContact: row.customerContact.trim(),
+      ...(mode === "ONLINE"
+        ? { amountInr: Number(row.amountInr) }
+        : {
+            upiAmountInr: Number(row.upiAmountInr || 0),
+            cashAmountInr: Number(row.cashAmountInr || 0),
+          }),
+    }));
+
+  const handleAskForOtp = async () => {
+    if (!validateDraftRows()) return;
+    const targetPhone =
+      offlineOtpPhone.trim() || serviceRows[0]?.customerContact.trim() || "";
+    if (!targetPhone) {
+      toast.error("Enter the customer's WhatsApp number to send OTP.");
+      return;
+    }
+    if (!offlineOtpPhone.trim()) {
+      setOfflineOtpPhone(targetPhone);
+    }
+
+    try {
+      setSendingOtp(true);
+      const res = await sendOfflinePaymentOtp({
+        alternatePhone: targetPhone,
+        upiAmountInr: totalUpi,
+        cashAmountInr: totalCash,
+        customerName: serviceRows[0]?.customerName.trim() || "Customer",
+        vehicleNumbers: serviceRows
+          .map((r) => r.vehicleNumber.trim().toUpperCase())
+          .filter(Boolean),
+        servicesSummary: serviceRows
+          .map((r) =>
+            r.service === "Others" && r.otherServiceNote.trim()
+              ? r.otherServiceNote.trim()
+              : r.service,
+          )
+          .join(", "),
+      });
+      setOtpAttempted(true);
+      setOtpSession(res);
+      setOtpInput("");
+      toast.success(`WhatsApp OTP sent to ${res.maskedPhone}`);
+    } catch (err: unknown) {
+      setOtpAttempted(true);
+      const msg =
+        err && typeof err === "object" && "message" in err
+          ? String((err as { message: unknown }).message)
+          : "Failed to send WhatsApp OTP.";
+      toast.error(msg);
+      if (otpPolicy?.allowOtpBypass ?? true) {
+        setShowBypassForm(true);
+      }
+    } finally {
+      setSendingOtp(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validateDraftRows()) return;
+
+    if (mode === "OFFLINE") {
+      if (!otpSession) {
+        toast.error("Please click Ask for OTP first.");
+        return;
+      }
+      if (otpInput.trim().length < 4) {
+        toast.error("Enter the OTP received by the customer.");
+        return;
       }
     }
 
@@ -262,36 +366,64 @@ export function EmployeeWorkPortal() {
       await registerWork({
         mode,
         clientId: mode === "ONLINE" ? clientId : undefined,
-        markDone: markDoneNow,
-        isPaid: false,
-        items: serviceRows.map((row) => ({
-          service: row.service,
-          otherServiceNote:
-            row.service === "Others" ? row.otherServiceNote.trim() : undefined,
-          customerName: row.customerName.trim(),
-          vehicleNumber: row.vehicleNumber.trim().toUpperCase(),
-          customerContact: row.customerContact.trim(),
-          ...(mode === "ONLINE"
-            ? { amountInr: Number(row.amountInr) }
-            : {
-                upiAmountInr: Number(row.upiAmountInr || 0),
-                cashAmountInr: Number(row.cashAmountInr || 0),
-              }),
-        })),
+        markDone: mode === "ONLINE" ? false : true,
+        otpJobId: mode === "OFFLINE" ? otpSession?.jobId : undefined,
+        otp: mode === "OFFLINE" ? otpInput.trim() : undefined,
+        items: buildItemsPayload(),
       });
 
       toast.success(
-        markDoneNow
-          ? `${serviceRows.length} service(s) registered & marked Done!`
-          : `${serviceRows.length} service(s) registered as Pending.`,
+        mode === "OFFLINE"
+          ? `${serviceRows.length} offline service(s) verified & marked Done!`
+          : `${serviceRows.length} online service(s) registered!`,
       );
       setServiceRows([emptyServiceRow("Insurance")]);
+      setOfflineOtpPhone("");
+      resetInlineOtp();
       await loadData();
     } catch (err: unknown) {
       const msg =
         err && typeof err === "object" && "message" in err
           ? String((err as { message: unknown }).message)
           : "Failed to register work.";
+      toast.error(msg);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleBypassAndRegister = async () => {
+    if (!validateDraftRows()) return;
+    if (!otpAttempted) {
+      toast.error("Please click Ask for OTP before using bypass.");
+      return;
+    }
+    if (bypassReason.trim().length < 3) {
+      toast.error("Enter a short reason (min 3 characters) for marking done without OTP.");
+      return;
+    }
+    try {
+      setSubmitting(true);
+      await registerWork({
+        mode: "OFFLINE",
+        markDone: true,
+        otpBypassReason: bypassReason.trim(),
+        alternatePhone:
+          offlineOtpPhone.trim() ||
+          serviceRows[0]?.customerContact.trim() ||
+          undefined,
+        items: buildItemsPayload(),
+      });
+      toast.success("Offline work marked Done (Without OTP). Admin notified.");
+      setServiceRows([emptyServiceRow("Insurance")]);
+      setOfflineOtpPhone("");
+      resetInlineOtp();
+      await loadData();
+    } catch (err: unknown) {
+      const msg =
+        err && typeof err === "object" && "message" in err
+          ? String((err as { message: unknown }).message)
+          : "Failed to mark done without OTP.";
       toast.error(msg);
     } finally {
       setSubmitting(false);
@@ -305,152 +437,6 @@ export function EmployeeWorkPortal() {
       await loadData();
     } catch {
       toast.error("Failed to mark work as done.");
-    }
-  };
-
-  useEffect(() => {
-    if (!otpSession || !payingWork) return;
-    if (
-      otpSmsStatus === "SENT" ||
-      otpSmsStatus === "FAILED" ||
-      otpSmsStatus === "EXPIRED" ||
-      otpSmsStatus === "VERIFIED"
-    ) {
-      return;
-    }
-    const timer = setInterval(async () => {
-      try {
-        const st = await getOfflineOtpStatus(otpSession.jobId);
-        setOtpSmsStatus(st.status);
-      } catch {
-        // Ignore transient poll error
-      }
-    }, 3000);
-    return () => clearInterval(timer);
-  }, [otpSession, payingWork, otpSmsStatus]);
-
-  const openOfflinePayDialog = async (work: WorkLogRecord) => {
-    setPayingWork(work);
-    setPayUpiInput(String(work.upiAmountInr || 0));
-    setPayCashInput(String(work.cashAmountInr || work.amountInr || 0));
-    setPayAltPhone(work.otpPhone || work.customerContact || "");
-    setOtpSession(null);
-    setOtpInput("");
-    setOtpSmsStatus(null);
-    setShowBypassForm(false);
-    setBypassReason("No network coverage");
-    try {
-      const policy = await getOfflinePaymentPolicy();
-      setOtpPolicy(policy);
-      if (!policy.whatsappConnected && policy.allowOtpBypass) {
-        setBypassReason("Admin WhatsApp offline");
-      }
-    } catch {
-      setOtpPolicy(null);
-    }
-  };
-
-  const handleSendOtp = async () => {
-    if (!payingWork) return;
-    const upi = Number(payUpiInput || 0);
-    const cash = Number(payCashInput || 0);
-    if (!Number.isFinite(upi) || upi < 0 || !Number.isFinite(cash) || cash < 0) {
-      toast.error("Enter valid UPI and Cash amounts.");
-      return;
-    }
-    if (upi + cash <= 0) {
-      toast.error("Total (UPI + Cash) must be greater than 0.");
-      return;
-    }
-    if (!payAltPhone.trim()) {
-      toast.error("Enter the alternate phone number to receive OTP.");
-      return;
-    }
-    try {
-      setSendingOtp(true);
-      const res = await sendOfflinePaymentOtp({
-        workIds: [payingWork.id],
-        alternatePhone: payAltPhone.trim(),
-        upiAmountInr: upi,
-        cashAmountInr: cash,
-      });
-      setOtpSession(res);
-      setOtpSmsStatus("SENT");
-      setOtpInput("");
-      toast.success(`WhatsApp OTP sent to ${res.maskedPhone}`);
-    } catch (err: unknown) {
-      const msg =
-        err && typeof err === "object" && "message" in err
-          ? String((err as { message: unknown }).message)
-          : "Failed to send OTP.";
-      toast.error(msg);
-      if (otpPolicy?.allowOtpBypass) {
-        setShowBypassForm(true);
-      }
-    } finally {
-      setSendingOtp(false);
-    }
-  };
-
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!payingWork || !otpSession) return;
-    const upi = Number(payUpiInput || 0);
-    const cash = Number(payCashInput || 0);
-    try {
-      setVerifyingOtp(true);
-      await verifyOfflinePaymentOtp({
-        jobId: otpSession.jobId,
-        otp: otpInput.trim(),
-        upiAmountInr: upi,
-        cashAmountInr: cash,
-      });
-      toast.success("OTP verified! Offline payment marked Paid.");
-      setPayingWork(null);
-      await loadData();
-    } catch (err: unknown) {
-      const msg =
-        err && typeof err === "object" && "message" in err
-          ? String((err as { message: unknown }).message)
-          : "Invalid OTP.";
-      toast.error(msg);
-    } finally {
-      setVerifyingOtp(false);
-    }
-  };
-
-  const handleBypassPay = async () => {
-    if (!payingWork) return;
-    const upi = Number(payUpiInput || 0);
-    const cash = Number(payCashInput || 0);
-    if (!Number.isFinite(upi) || upi < 0 || !Number.isFinite(cash) || cash < 0 || upi + cash <= 0) {
-      toast.error("Enter positive UPI or Cash amounts.");
-      return;
-    }
-    if (bypassReason.trim().length < 3) {
-      toast.error("Enter a reason for marking paid without OTP.");
-      return;
-    }
-    try {
-      setSavingPay(true);
-      await markOfflinePaidBypass({
-        workIds: [payingWork.id],
-        upiAmountInr: upi,
-        cashAmountInr: cash,
-        bypassReason: bypassReason.trim(),
-        alternatePhone: payAltPhone.trim() || undefined,
-      });
-      toast.success("Offline payment marked Paid (Without OTP). Admin notified.");
-      setPayingWork(null);
-      await loadData();
-    } catch (err: unknown) {
-      const msg =
-        err && typeof err === "object" && "message" in err
-          ? String((err as { message: unknown }).message)
-          : "Failed to mark paid without OTP.";
-      toast.error(msg);
-    } finally {
-      setSavingPay(false);
     }
   };
 
@@ -778,32 +764,161 @@ export function EmployeeWorkPortal() {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-              <div className="flex flex-wrap items-center gap-5">
-                <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={markDoneNow}
-                    onChange={(e) => setMarkDoneNow(e.target.checked)}
-                    className="h-4 w-4 accent-primary"
-                  />
-                  <span>Mark as Done immediately</span>
-                </label>
-
-                {mode === "OFFLINE" && (
-                  <span className="text-xs text-muted-foreground">
-                    Payment will be collected via Customer OTP (or bypass reason) after registering.
+            {mode === "ONLINE" ? (
+              <div className="flex justify-end pt-1">
+                <Button type="submit" disabled={submitting} className="rounded-full px-6">
+                  <BriefcaseBusiness className="mr-2 h-4 w-4" />
+                  {submitting
+                    ? "Saving..."
+                    : `Register Work (${formatInr(grandTotal)})`}
+                </Button>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-semibold">
+                    Customer WhatsApp OTP Verification
                   </span>
+                  {otpPolicy && (
+                    <Badge
+                      variant={otpPolicy.whatsappConnected ? "default" : "secondary"}
+                    >
+                      {otpPolicy.whatsappConnected
+                        ? `WhatsApp Connected (${otpPolicy.whatsappPhone || "Active"})`
+                        : "Admin WhatsApp Offline"}
+                    </Badge>
+                  )}
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-end">
+                  <div className="flex-1 space-y-1">
+                    <Label htmlFor="inline-otp-phone">
+                      Customer WhatsApp Number
+                    </Label>
+                    <Input
+                      id="inline-otp-phone"
+                      type="tel"
+                      placeholder="10-digit WhatsApp number"
+                      value={offlineOtpPhone}
+                      onChange={(e) => setOfflineOtpPhone(e.target.value)}
+                      disabled={sendingOtp || submitting}
+                    />
+                  </div>
+                  {!otpSession && (
+                    <Button
+                      type="button"
+                      onClick={() => void handleAskForOtp()}
+                      disabled={sendingOtp || submitting}
+                      className="rounded-full px-6"
+                    >
+                      {sendingOtp ? "Sending OTP..." : "Ask for OTP"}
+                    </Button>
+                  )}
+                </div>
+
+                {otpSession && (
+                  <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
+                    <div className="flex items-center justify-between text-xs">
+                      <span>
+                        OTP sent via WhatsApp to <strong>{otpSession.maskedPhone}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleAskForOtp()}
+                        disabled={sendingOtp || submitting}
+                        className="text-primary underline font-medium"
+                      >
+                        {sendingOtp ? "Resending..." : "Resend OTP"}
+                      </button>
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-end">
+                      <div className="flex-1 space-y-1">
+                        <Label htmlFor="inline-otp-code">Enter Customer OTP</Label>
+                        <Input
+                          id="inline-otp-code"
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={8}
+                          placeholder="Enter 6-digit OTP"
+                          value={otpInput}
+                          onChange={(e) => setOtpInput(e.target.value)}
+                          disabled={submitting}
+                          autoFocus
+                        />
+                      </div>
+                      <Button
+                        type="submit"
+                        disabled={submitting || otpInput.trim().length < 4}
+                        className="rounded-full px-6"
+                      >
+                        <CheckCircle2 className="mr-2 h-4 w-4" />
+                        {submitting
+                          ? "Verifying..."
+                          : `Verify OTP & Mark Done (${formatInr(grandTotal)})`}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {otpAttempted && (otpPolicy?.allowOtpBypass ?? true) && (
+                  <div className="border-t pt-2 space-y-2">
+                    {!showBypassForm ? (
+                      <button
+                        type="button"
+                        onClick={() => setShowBypassForm(true)}
+                        className="text-xs text-amber-600 dark:text-amber-400 underline"
+                      >
+                        OTP unavailable? Mark as Done without OTP
+                      </button>
+                    ) : (
+                      <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3">
+                        <Label htmlFor="inline-bypass-reason" className="text-xs font-semibold">
+                          Reason for OTP Unavailable (Logged &amp; Sent to Admin)
+                        </Label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {[
+                            "No network coverage",
+                            "Admin WhatsApp offline",
+                            "Customer WhatsApp unavailable",
+                          ].map((preset) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => setBypassReason(preset)}
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] border ${
+                                bypassReason === preset
+                                  ? "bg-amber-600 text-white border-amber-600"
+                                  : "bg-background border-border"
+                              }`}
+                            >
+                              {preset}
+                            </button>
+                          ))}
+                        </div>
+                        <Input
+                          id="inline-bypass-reason"
+                          value={bypassReason}
+                          onChange={(e) => setBypassReason(e.target.value)}
+                          placeholder="Enter reason"
+                          disabled={submitting}
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="w-full border-amber-500 text-amber-700 dark:text-amber-300"
+                          disabled={submitting}
+                          onClick={() => void handleBypassAndRegister()}
+                        >
+                          {submitting
+                            ? "Saving..."
+                            : `OTP Unavailable — Mark Done (${formatInr(grandTotal)})`}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
-
-              <Button type="submit" disabled={submitting} className="rounded-full px-6">
-                <BriefcaseBusiness className="mr-2 h-4 w-4" />
-                {submitting
-                  ? "Saving..."
-                  : `Register Work (${formatInr(grandTotal)})`}
-              </Button>
-            </div>
+            )}
           </form>
         </CardContent>
       </Card>
@@ -996,18 +1111,6 @@ export function EmployeeWorkPortal() {
                           Mark Done
                         </Button>
                       )}
-
-                      {w.mode === "OFFLINE" && !w.isPaid && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => void openOfflinePayDialog(w)}
-                          className="rounded-full"
-                        >
-                          <IndianRupee className="mr-1 h-4 w-4" />
-                          Collect Payment (OTP)
-                        </Button>
-                      )}
                     </div>
                   </div>
                 );
@@ -1038,195 +1141,6 @@ export function EmployeeWorkPortal() {
               </p>
             </div>
           )}
-        </DialogContent>
-      </Dialog>
-
-      {/* Offline Payment Verification Modal (OTP + Controlled Bypass) */}
-      <Dialog
-        open={Boolean(payingWork)}
-        onOpenChange={(open) => !open && setPayingWork(null)}
-      >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Collect Offline Payment (OTP)</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleVerifyOtp} className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Customer: <strong>{payingWork?.customerName}</strong> (
-              {payingWork?.vehicleNumber})
-            </p>
-
-            {otpPolicy && (
-              <div className="rounded-lg border px-3 py-2 text-xs flex items-center justify-between bg-muted/30">
-                <span>Admin WhatsApp OTP</span>
-                <Badge
-                  variant={otpPolicy.whatsappConnected ? "default" : "secondary"}
-                >
-                  {otpPolicy.whatsappConnected
-                    ? `Connected (${otpPolicy.whatsappPhone || "Active"})`
-                    : "Offline"}
-                </Badge>
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="offline-pay-upi">Amount in UPI (₹)</Label>
-                <Input
-                  id="offline-pay-upi"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={payUpiInput}
-                  onChange={(e) => setPayUpiInput(e.target.value)}
-                  disabled={Boolean(otpSession)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="offline-pay-cash">Amount in Cash (₹)</Label>
-                <Input
-                  id="offline-pay-cash"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={payCashInput}
-                  onChange={(e) => setPayCashInput(e.target.value)}
-                  disabled={Boolean(otpSession)}
-                />
-              </div>
-            </div>
-
-            <div className="text-sm font-bold text-right">
-              Total:{" "}
-              {formatInr(
-                (Number(payUpiInput || 0) || 0) +
-                  (Number(payCashInput || 0) || 0),
-              )}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="offline-alt-phone">
-                Customer WhatsApp Number for OTP
-              </Label>
-              <div className="flex gap-2">
-                <Input
-                  id="offline-alt-phone"
-                  type="tel"
-                  placeholder="10-digit mobile number"
-                  value={payAltPhone}
-                  onChange={(e) => setPayAltPhone(e.target.value)}
-                  disabled={sendingOtp}
-                />
-                <Button
-                  type="button"
-                  onClick={() => void handleSendOtp()}
-                  disabled={sendingOtp}
-                >
-                  {sendingOtp
-                    ? "Sending..."
-                    : otpSession
-                      ? "Resend OTP"
-                      : "Send OTP"}
-                </Button>
-              </div>
-            </div>
-
-            {otpSession && (
-              <div className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span>Sent via WhatsApp to {otpSession.maskedPhone}</span>
-                  <Badge variant="outline">WhatsApp: {otpSmsStatus || "SENT"}</Badge>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="offline-otp-code">Enter 6-digit OTP</Label>
-                  <Input
-                    id="offline-otp-code"
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={8}
-                    placeholder="Enter OTP from customer"
-                    value={otpInput}
-                    onChange={(e) => setOtpInput(e.target.value)}
-                    autoFocus
-                  />
-                </div>
-                <Button
-                  type="submit"
-                  className="w-full"
-                  disabled={verifyingOtp || otpInput.trim().length < 4}
-                >
-                  {verifyingOtp ? "Verifying..." : "Verify OTP & Mark Paid"}
-                </Button>
-              </div>
-            )}
-
-            {(otpPolicy?.allowOtpBypass ?? true) && (
-              <div className="border-t pt-3 space-y-2">
-                {!showBypassForm ? (
-                  <button
-                    type="button"
-                    onClick={() => setShowBypassForm(true)}
-                    className="text-xs text-amber-600 dark:text-amber-400 underline"
-                  >
-                    Network issue or WhatsApp OTP not received? Mark paid without OTP
-                  </button>
-                ) : (
-                  <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3">
-                    <Label htmlFor="bypass-reason" className="text-xs font-semibold">
-                      Bypass Reason (Logged &amp; Sent to Admin)
-                    </Label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {[
-                        "No network coverage",
-                        "Admin WhatsApp offline",
-                        "Customer WhatsApp unavailable",
-                      ].map((preset) => (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => setBypassReason(preset)}
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] border ${
-                            bypassReason === preset
-                              ? "bg-amber-600 text-white border-amber-600"
-                              : "bg-background border-border"
-                          }`}
-                        >
-                          {preset}
-                        </button>
-                      ))}
-                    </div>
-                    <Input
-                      id="bypass-reason"
-                      value={bypassReason}
-                      onChange={(e) => setBypassReason(e.target.value)}
-                      placeholder="Enter reason"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="w-full border-amber-500 text-amber-700 dark:text-amber-300"
-                      disabled={savingPay}
-                      onClick={() => void handleBypassPay()}
-                    >
-                      {savingPay
-                        ? "Saving..."
-                        : "Confirm Paid Without OTP"}
-                    </Button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="flex justify-end">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setPayingWork(null)}
-              >
-                Close
-              </Button>
-            </div>
-          </form>
         </DialogContent>
       </Dialog>
     </div>

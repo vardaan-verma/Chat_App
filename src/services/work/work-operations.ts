@@ -117,6 +117,10 @@ export async function registerWork(payload: {
   clientId?: string;
   markDone?: boolean;
   isPaid?: boolean;
+  otpJobId?: string;
+  otp?: string;
+  otpBypassReason?: string;
+  alternatePhone?: string;
   items?: RegisterWorkItemInput[];
   customerName?: string;
   vehicleNumber?: string;
@@ -211,10 +215,13 @@ export async function getOfflinePaymentPolicy(): Promise<OfflinePaymentPolicy> {
 }
 
 export async function sendOfflinePaymentOtp(payload: {
-  workIds: string[];
+  workIds?: string[];
   alternatePhone: string;
   upiAmountInr: number;
   cashAmountInr: number;
+  customerName?: string;
+  vehicleNumbers?: string[];
+  servicesSummary?: string;
 }): Promise<SendOfflineOtpResponse> {
   const res = await api.post<ApiResponse<SendOfflineOtpResponse>>(
     "/works/offline/send-otp",
