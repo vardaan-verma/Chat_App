@@ -1,7 +1,7 @@
 const DEFAULT_BACKEND_PORT = "8000";
 
 export const ANDROID_APK_DOWNLOAD_URL =
-  "https://drive.google.com/uc?export=download&id=1NX_qqYRex6fIIto8JwJtH8Y7n5VqvsJ2";
+  "https://drive.google.com/uc?export=download&id=1DnXXttLRsE0hJUZEQSH_O3AOrDbM81_y";
 
 function isLocalhostHost(hostname: string): boolean {
   return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
